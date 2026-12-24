@@ -1,0 +1,55 @@
+name: kkshop-local
+services:
+  init:
+    image: alpine:3.22
+    volumes:
+      - credentials:/keys
+      - admin:/private
+    command:
+      - sh
+      - -ec
+      - |
+        for key in /private/root /keys/spring.datasource.password; do
+          if [ ! -s $$key ]; then
+            head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > $$key
+          fi
+        done
+  db:
+    image: mysql:8.4
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      MYSQL_DATABASE: kkshop
+      MYSQL_USER: shop
+      MYSQL_PASSWORD_FILE: /keys/spring.datasource.password
+      MYSQL_ROOT_PASSWORD_FILE: /private/root
+      TZ: Asia/Shanghai
+    volumes:
+      - credentials:/keys:ro
+      - admin:/private:ro
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$(cat /keys/spring.datasource.password) mysql -h 127.0.0.1 -u shop kkshop -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - credentials:/keys:ro
+    environment:
+      BIND: 0.0.0.0
+      TZ: Asia/Shanghai
+      SPRING_CONFIG_IMPORT: configtree:/keys/
+      DB_URL: jdbc:mysql://db:3306/kkshop?connectionTimeZone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USER: shop
+    ports:
+      - "127.0.0.1:4180:4180"
+volumes:
+  credentials:
+  database:
+  admin:
