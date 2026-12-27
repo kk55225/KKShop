@@ -25,6 +25,12 @@ The default H2 database resets on exit. For local persistence use `docker compos
 
 ![Seller dashboard](docs/seller.png)
 
+## Order reliability
+
+RC2 adds server-side order filtering and cursor pagination. A regression creates 201 newer orders and verifies an older order can still be located and shipped, including a check of the tracking number from the buyer side. After the build, run `npm test --prefix web` to start a temporary H2 process for all browser and API checks. Use installed Edge on Windows. On Linux run `npx playwright install --with-deps chromium` from the web directory first.
+
+[Design decisions](docs/architecture.md) · [Regression notes](docs/order-reliability.md) · [Seller order screen](docs/orders.png)
+
 ## Design
 
 Vue 3, Pinia and TypeScript use a same-origin Spring Boot 4 API. The backend recalculates prices in integer cents, locks stock in SKU order and binds retries to the buyer and checkout payload. Each state transition records an event. Redis category caching and RabbitMQ publication are optional.

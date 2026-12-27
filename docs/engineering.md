@@ -47,19 +47,22 @@ RabbitMQ 发布任务每 5 秒尝试发送至持久队列 `kkshop.order.v1`，�
 
 | 本地验收 | 预期与实测 |
 | --- | --- |
-| H2 与 MySQL 8.4.10 | 各通过 5 个 JUnit 测试 |
+| H2 与 MySQL 8.4.10 | 各通过 9 个 JUnit 测试，含 4 项订单查询与看板回归 |
 | 库存并发 | 100 位买家、20 个工作线程争抢 10 件库存，成功 10 笔，剩余 0 |
 | 重复操作 | 同一请求提交 16 次产生 1 单，8 次并发取消仅 1 次生效 |
 | 交易回滚 | 多规格中一项无货时整单回滚，超时和退款只释放一次 |
 | 界面 | Edge 无头模式，1392 × 1000 桌面及 390 × 844 手机视口，手机为布局模拟 |
 | 接口 | 校验 108 张本地图片、角色隔离、改密撤销、重试、发货、评价、拒绝及同意退款 |
 
-使用全新默认演示进程，按顺序执行以下测试，随后重启以清空测试数据。Windows 默认使用已安装的 Edge，Linux 环境先在 web 下运行 `npx playwright install --with-deps chromium`。
+### 运行整套验收
+
+从根目录执行，需 JDK 21、Maven 3.9、Node.js 22.12 或更高版本。Windows 默认使用已安装的 Edge，Linux 在安装前端依赖后先进入 web 运行 `npx playwright install --with-deps chromium`，再回到根目录。
 
 ```sh
-cd web
-node smoke.mjs
-node api-test.mjs
+npm ci --prefix web
+npm run build --prefix web
+mvn -B -ntp verify
+npm test --prefix web
 ```
 
-可用 `SHOP_URL` 指定其他本机端口，`SHOTS=../docs` 可更新截图。测试脚本仅接受本地 HTTP 地址。GitHub Actions 配置见 [verify.yml](../.github/workflows/verify.yml)。本机未运行 Docker、远程 Actions、Redis 或 RabbitMQ 联调。
+最后一条命令会在单独的随机本机端口启动 H2 演示进程，自动跑完页面、接口和 [201 笔新增订单回归](order-reliability.md)，退出时关闭该进程。日志与测试截图留在 `target`。在 web 目录中设置 `SHOTS=../docs` 可更新展示截图。GitHub Actions 配置见 [verify.yml](../.github/workflows/verify.yml)。本机未运行 Docker、远程 Actions、Redis 或 RabbitMQ 联调。

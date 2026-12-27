@@ -4,7 +4,7 @@
 
 | 方法和路径 | 角色 | 用途 |
 | --- | --- | --- |
-| GET /status | 公开 | 返回演示开关和运行状态 |
+| GET /status | 公开 | 返回演示开关、运行状态与打包版本 |
 | POST /session/register | 公开 | login、password、nickname |
 | POST /session/login | 公开 | login、password |
 | POST /session/demo | 仅演示 | login 取 buyer、visitor、seller 或 staff |
@@ -15,7 +15,8 @@
 | GET /bag · PUT /bag/{sid} | 买家 | 购物车、收藏和券。更新传 qty、saved |
 | POST /claim/{cid} | 买家 | 领取活动券，每人一次 |
 | POST /orders | 买家 | 必传 Idempotency-Key，返回 id |
-| GET /orders | 买家或卖家 | 买家仅看本人，卖家传 ?seller=true。最多 200 单，含 items 与 events |
+| GET /orders/page | 买家或卖家 | 新版分页，返回 rows 与 nextCursor。买家仅看本人，卖家传 ?seller=true |
+| GET /orders | 买家或卖家 | 兼容 RC1 数组返回格式，支持相同查询参数。每次最多 200 笔，以最后一笔 ID 继续 |
 | POST /orders/{id}/{action} | 按动作 | body 传 note，见下表 |
 | POST /review/{id}/{sid} | 买家 | 完成后提交 stars 和 body，每订单规格一次 |
 | GET /management | 卖家 | 销量、统计、流水与审计。仅管理员返回会员列表 |
@@ -23,6 +24,20 @@
 | POST /offers | 管理员 | name、threshold、discount、count、days |
 | POST /categories | 管理员 | id、name，新增时 id 填 0 |
 | PUT /member/{id} | 管理员 | enabled、kind。修改后撤销会话 |
+
+## 按页查订单
+
+示例请求 `GET /api/orders/page?seller=true&state=PAID&size=10`。请求头携带卖家会话。第二页保留原筛选并附加 `after=<上页 nextCursor>`。结果为 `{"rows":[],"nextCursor":null}` 时没有匹配。只要 nextCursor 为 null 就已到末页。
+
+| 参数 | 约定 |
+| --- | --- |
+| seller | 默认 false。买家不能切换至卖家范围 |
+| state | 留空表示全部，或使用 PENDING、PAID、SHIPPED、DONE、CANCELLED、EXPIRED、REQUESTED、REFUNDED |
+| q | 搜索订单编号或下单时的商品名称，最多 80 个字符，URL 编码，% 和 _ 按普通字符处理 |
+| size | 1 到 200。新版默认 20，旧接口默认 200，网页默认 10 |
+| after | 前一页末笔订单的完整 ID。首屏省略，筛选条件改变后清空，买家不可使用他人的订单定位 |
+
+每笔订单包含 items 和 events，不返回总页数。游标无效或分页参数越界返回 400。排序和读写并发边界见[修复记录](order-reliability.md)。
 
 ## 提交订单
 
