@@ -559,7 +559,7 @@ footer.wrap {
   margin-top: 16px;
   color: #d0e3da;
 }
-.admin nav {
+.admin aside nav {
   margin: 30px 0;
 }
 .admin aside button {
@@ -571,7 +571,7 @@ footer.wrap {
   border-radius: 12px;
 }
 .admin aside button:hover,
-.admin nav .active {
+.admin aside nav .active {
   background: #ffffff20;
   color: white;
 }
@@ -700,11 +700,19 @@ footer.wrap {
     white-space: nowrap;
     margin: 0 0 0 auto;
   }
-  .admin nav {
+  .admin aside nav {
     order: 5;
     width: 100%;
-    display: flex;
-    overflow: auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin: 0;
+  }
+  .admin aside nav button {
+    width: 100%;
+    text-align: center;
+    font-size: clamp(12px, 3.5vw, 14px);
+    padding: 10px 2px;
     margin: 0;
   }
   .metrics {

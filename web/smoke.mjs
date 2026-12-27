@@ -72,6 +72,8 @@ try {
   assert(Number(await page.locator(".metrics h2").nth(1).innerText()) > 0);
   await shot("seller");
   await btn("订单售后").click();
+  await btn("填写单号并发货").first().waitFor();
+  await shot("orders");
   await btn("填写单号并发货").first().click();
   await page.locator("textarea").fill("TEST-123");
   await btn("确认").click();

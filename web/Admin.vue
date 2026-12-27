@@ -22,6 +22,7 @@ charts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 defineEmits(["logout"]);
 const s = useStore(),
   panel = ref("经营概览"),
+  orderFilter = ref(""),
   admin = computed(() => s.user?.kind === "ADMIN");
 const chart = ref<HTMLDivElement>(),
   days = ref(7);
@@ -170,7 +171,10 @@ function save() {
             '操作记录',
           ]"
           :class="{ active: panel === v }"
-          @click="panel = v"
+          @click="
+            orderFilter = '';
+            panel = v;
+          "
         >
           {{ v }}
         </button>
@@ -178,7 +182,7 @@ function save() {
       <button @click="$emit('logout')">退出登录</button>
     </aside>
     <main>
-      <div class="flex between">
+      <div v-if="panel !== '订单售后'" class="flex between">
         <h2>{{ panel }}</h2>
         <button class="soft" @click="s.refresh">刷新数据</button>
       </div>
@@ -186,7 +190,19 @@ function save() {
         <div v-if="s.manage.today" class="metrics">
           <div class="panel" v-for="m in measures">
             <small>{{ m[0] }}</small>
-            <h2>{{ m[1] }}</h2>
+            <div class="flex between wrapline">
+              <h2>{{ m[1] }}</h2>
+              <button
+                class="soft"
+                v-if="m[0] === '待发货'"
+                @click="
+                  orderFilter = 'PAID';
+                  panel = '订单售后';
+                "
+              >
+                去发货 →
+              </button>
+            </div>
           </div>
         </div>
         <div class="panel spaced">
@@ -221,7 +237,11 @@ function save() {
           </div>
         </div>
       </template>
-      <Orders v-if="panel === '订单售后'" :seller="true" />
+      <Orders
+        v-if="panel === '订单售后'"
+        :seller="true"
+        :initial-state="orderFilter"
+      />
       <template v-if="panel === '商品管理'"
         ><div class="flex wrapline spaced">
           <input v-model="search" placeholder="搜索商品" /><select
@@ -293,10 +313,11 @@ function save() {
             v-for="c in s.cats"
             @click="cat = { id: c.id, name: c.name }"
           >
-            {{ c.name }}</button
-          ><input v-model="cat.name" required placeholder="分类名称" /><button
-            class="primary"
-          >
+            {{ c.name }}</button><input
+            v-model="cat.name"
+            required
+            placeholder="分类名称"
+          /><button class="primary">
             {{ cat.id ? "修改" : "新增" }}</button
           ><button type="button" @click="cat = { id: 0, name: '' }">
             清空

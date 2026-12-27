@@ -44,12 +44,4 @@ jobs:
         working-directory: web
         run: |
           npx playwright install --with-deps chromium
-          java -jar ../target/kkshop.jar > ../target/demo.log 2>&1 &
-          pid=$!
-          trap 'kill "$pid" || true' EXIT
-          for n in {1..60}; do
-            if curl -fsS http://127.0.0.1:4180/api/status >/dev/null; then break; fi
-            sleep 1
-          done
-          node smoke.mjs
-          node api-test.mjs
+          npm test

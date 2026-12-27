@@ -80,7 +80,6 @@ export const useStore = defineStore("app", () => {
     bag = ref<Row[]>([]),
     claimed = ref<number[]>([]),
     owned = ref<number[]>([]),
-    orders = ref<Row[]>([]),
     manage = ref<Row>({}),
     demo = ref(false),
     loading = ref(true);
@@ -91,7 +90,6 @@ export const useStore = defineStore("app", () => {
     cats.value = c.categories;
     coupons.value = c.coupons;
     if (user.value) {
-      orders.value = await api("orders?seller=" + !!admin);
       if (admin) manage.value = await api("management");
       else {
         const b = await api("bag");
@@ -120,7 +118,6 @@ export const useStore = defineStore("app", () => {
     bag,
     owned,
     claimed,
-    orders,
     manage,
     demo,
     loading,
