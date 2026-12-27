@@ -7,17 +7,8 @@ import java.util.concurrent.*;
 import java.util.stream.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest(
-    properties = {
-      "spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=20000}",
-      "spring.datasource.username=${TEST_DB_USER:sa}",
-      "spring.datasource.password=${TEST_DB_PASSWORD:}",
-      "shop.demo=true",
-      "shop.redis=false",
-      "shop.rabbit=false"
-    })
+@ShopTest
 class CheckoutTest {
   @Autowired Orders orders;
 

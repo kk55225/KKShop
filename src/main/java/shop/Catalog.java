@@ -238,10 +238,7 @@ class Catalog {
         "today",
         java.time.LocalDate.now().toString(),
         "sales",
-        db.queryForList(
-            "select cast(cast(created as date) as char(10)) as dt,state,count(*) as"
-                + " orders_count,sum(amount) as total from purchase group by cast(created as"
-                + " date),state order by dt"),
+        SalesReport.daily(db),
         "rank",
         db.queryForList(
             "select p.name,sum(s.sold) as units from sku s join product p on p.id=s.pid group by"

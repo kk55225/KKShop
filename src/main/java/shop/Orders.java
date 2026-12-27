@@ -214,46 +214,6 @@ class Orders {
             ? note
             : action.equals("pay") ? "模拟支付" : action.equals("accept") ? "模拟退款并回库" : "");
   }
-
-  List<Map<String, Object>> list(long user, boolean seller) {
-    var orders =
-        db.queryForList(
-            "select id,state,address,created,amount,subtotal,freight,discount,tracking,reason from"
-                + " purchase "
-                + (seller ? "" : "where uid=? ")
-                + "order by created desc,id desc limit 200",
-            seller ? new Object[] {} : new Object[] {user});
-    if (orders.isEmpty()) return orders;
-    // Two batched lookups regardless of the number of orders on screen.
-    Object[] ids = orders.stream().map(row -> row.get("id")).toArray();
-    String marks = String.join(",", Collections.nCopies(ids.length, "?"));
-    var byOrder =
-        java.util.stream.Collectors.groupingBy((Map<String, Object> row) -> row.get("oid"));
-    var items =
-        db
-            .queryForList(
-                "select l.*,f.stars from line_item l left join feedback f on f.oid=l.oid and"
-                    + " f.sid=l.sid where l.oid in ("
-                    + marks
-                    + ") order by l.sid",
-                ids)
-            .stream()
-            .collect(byOrder);
-    var events =
-        db
-            .queryForList(
-                "select oid,state,note,created from history where oid in ("
-                    + marks
-                    + ") order by id",
-                ids)
-            .stream()
-            .collect(byOrder);
-    for (var o : orders) {
-      o.put("items", items.getOrDefault(o.get("id"), List.of()));
-      o.put("events", events.getOrDefault(o.get("id"), List.of()));
-    }
-    return orders;
-  }
 }
 
 @RestController
@@ -288,11 +248,6 @@ class Transactions {
       @RequestHeader("Idempotency-Key") String key,
       @RequestBody Orders.Checkout c) {
     return Map.of("id", o.create(a.require(r, "BUYER"), c, key));
-  }
-
-  @GetMapping("/orders")
-  Object orders(HttpServletRequest r, @RequestParam(defaultValue = "false") boolean seller) {
-    return o.list(a.require(r, seller ? "SELLER" : "BUYER"), seller);
   }
 
   record Change(String note) {}

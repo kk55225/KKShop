@@ -247,7 +247,13 @@ class Identity {
 
   @GetMapping("/status")
   Object status() {
-    return Map.of("demo", demo, "status", "ok");
+    return Map.of(
+        "demo",
+        demo,
+        "status",
+        "ok",
+        "version",
+        Objects.requireNonNullElse(Shop.class.getPackage().getImplementationVersion(), "dev"));
   }
 
   @PostMapping("/session/{mode}")
