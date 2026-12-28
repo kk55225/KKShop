@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Bin,[string]$Scratch="target")
+param([Parameter(Mandatory)][string]$Bin,[string]$Scratch="target",[switch]$Benchmark)
 $ErrorActionPreference='Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $dir=New-Item -ItemType Directory -Path (Join-Path $Scratch ('qa-'+[guid]::NewGuid().ToString('N')))
@@ -11,6 +11,9 @@ $listener.Start()
 $port=$listener.LocalEndpoint.Port
 $listener.Stop()
 $server=Start-Process -FilePath $daemon -ArgumentList @('--no-defaults',("--datadir=`"$dir`""),'--bind-address=127.0.0.1',"--port=$port",'--mysqlx=OFF','--console') -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $dir 'qa-server.err')
+$originalUrl=$env:TEST_DB_URL
+$originalUser=$env:TEST_DB_USER
+$originalPassword=$env:TEST_DB_PASSWORD
 try {
  $argsDB=@('--no-defaults','--host=127.0.0.1',"--port=$port",'--user=root')
  $env:TEST_DB_PASSWORD=[guid]::NewGuid().ToString('N')
@@ -23,9 +26,15 @@ try {
  if($LASTEXITCODE){throw 'db creation failed'}
  $env:TEST_DB_USER='root'
  $env:TEST_DB_URL="jdbc:mysql://127.0.0.1:$port/kkshop_test?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=Asia/Shanghai"
- mvn -B -ntp test
+ if($Benchmark) {
+  $env:TEST_DB_URL += '&rewriteBatchedStatements=true'
+  mvn -B -ntp test '-Dtest=PaginationBenchmark'
+ } else {
+  mvn -B -ntp test
+ }
  if($LASTEXITCODE){throw 'tests failed'}
 } finally {
+ try {
  if(!$server.HasExited){
     $previous=$env:MYSQL_PWD
     try {
@@ -36,4 +45,9 @@ try {
       if(!$server.WaitForExit(12000)){$server.Kill($true);$server.WaitForExit()}
     }
   }
+ } finally {
+   $env:TEST_DB_URL=$originalUrl
+   $env:TEST_DB_USER=$originalUser
+   $env:TEST_DB_PASSWORD=$originalPassword
+ }
 }

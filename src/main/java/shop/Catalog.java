@@ -14,20 +14,27 @@ import org.springframework.web.bind.annotation.*;
 class Catalog {
   final Accounts a;
   final JdbcTemplate db;
-  final Extras extras;
+  private final CategoryCache cache;
 
-  Catalog(Accounts a, Extras extras) {
+  private final FlashSales sales;
+
+  Catalog(Accounts a, CategoryCache cache, FlashSales sales) {
+    this.sales = sales;
     this.a = a;
     this.db = a.jdbc();
-    this.extras = extras;
+    this.cache = cache;
   }
 
   @GetMapping("/catalog")
   Object all(HttpServletRequest r, @RequestParam(defaultValue = "false") boolean seller) {
     if (seller) a.require(r, "SELLER");
     return Map.of(
+        "flashSales",
+        sales.list(seller),
+        "serverNow",
+        System.currentTimeMillis(),
         "categories",
-        extras.categories(),
+        cache.categories(),
         "goods",
         db.queryForList(
             "select p.id,p.name,p.detail,p.visible,p.featured,p.art,p.cid,p.version,c.name as"
@@ -217,7 +224,7 @@ class Catalog {
     if (c.id == 0) db.update("insert into category(name) values(?)", n);
     else check(db.update("update category set name=? where id=?", n, c.id) == 1, "分类不存在");
     audit(u, "分类 " + n);
-    extras.invalidate();
+    cache.invalidate();
   }
 
   @GetMapping("/management")
@@ -251,7 +258,9 @@ class Catalog {
   @Transactional
   void access(HttpServletRequest r, @PathVariable long id, @RequestBody Access change) {
     long u = a.require(r, "ADMIN");
-    check(u != id && Set.of("BUYER", "STAFF", "ADMIN").contains(change.kind), "角色不合法或试图调整自己");
+    check(
+        u != id && change.kind != null && Set.of("BUYER", "STAFF", "ADMIN").contains(change.kind),
+        "角色不合法或试图调整自己");
     check(
         db.update(
                 "update member set enabled=?,kind=? where id=? and login not in"

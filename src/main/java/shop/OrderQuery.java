@@ -34,6 +34,7 @@ class OrderQuery {
       int discount,
       String tracking,
       String reason,
+      Long saleId,
       List<Item> items,
       List<Event> events) {}
 
@@ -53,7 +54,7 @@ class OrderQuery {
         new StringBuilder(
             """
             SELECT p.id,p.state,p.address,p.created,p.amount,p.subtotal,
-                   p.freight,p.discount,p.tracking,p.reason
+                   p.freight,p.discount,p.tracking,p.reason,p.sale_id
             FROM purchase p WHERE 1=1
             """);
     var args = new ArrayList<Object>();
@@ -98,6 +99,7 @@ class OrderQuery {
                     r.getInt("discount"),
                     r.getString("tracking"),
                     r.getString("reason"),
+                    r.getObject("sale_id", Long.class),
                     new ArrayList<>(),
                     new ArrayList<>()),
             args.toArray());

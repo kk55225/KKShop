@@ -2,15 +2,12 @@ package shop;
 
 import static shop.Problem.*;
 
-import jakarta.servlet.http.HttpServletRequest;
 import java.time.*;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;
 
 @Service
 class Orders {
@@ -27,13 +24,20 @@ class Orders {
     return db;
   }
 
-  Orders(JdbcTemplate db) {
+  private final FlashSales sales;
+
+  Orders(JdbcTemplate db, FlashSales sales) {
+    this.sales = sales;
     this.db = db;
   }
 
   record Line(int sid, int qty, int cents) {}
 
-  record Checkout(String address, Integer coupon, List<Line> items) {}
+  record Checkout(String address, Integer coupon, List<Line> items, Long saleId) {
+    Checkout(String address, Integer coupon, List<Line> items) {
+      this(address, coupon, items, null);
+    }
+  }
 
   record Snapshot(int sid, String name, String spec, int art, int price, int qty) {}
 
@@ -53,7 +57,20 @@ class Orders {
             return new Line(a.sid, a.qty + b.qty, a.cents);
           });
     }
-    String signature = hash(address.length() + "#" + address + "#" + c.coupon + "#" + sorted);
+    if (c.saleId != null)
+      check(
+          c.coupon == null && c.items.size() == 1 && c.items.getFirst().qty == 1,
+          "限时购每人一件，不能合并结算或用券");
+    String signature =
+        hash(
+            address.length()
+                + "#"
+                + address
+                + "#"
+                + c.coupon
+                + "#"
+                + sorted
+                + (c.saleId == null ? "" : "#sale:" + c.saleId));
     // Serialize checkouts by buyer, then lock inventory in increasing SKU order.
     db.queryForObject("select id from member where id=? for update", Long.class, user);
     var prior =
@@ -80,7 +97,12 @@ class Orders {
                       rs.getInt(5),
                       l.qty),
               l.sid);
-      check(s.price == l.cents, "价格有变化，请重新核对");
+      if (c.saleId == null) check(s.price == l.cents, "价格有变化，请重新核对");
+      else {
+        check(s.price > l.cents, "活动商品价格已变化");
+        sales.reserve(c.saleId, user, l);
+        s = new Snapshot(s.sid, s.name, s.spec, s.art, l.cents, 1);
+      }
       check(
           db.update("update sku set stock=stock-? where id=? and stock>=?", l.qty, l.sid, l.qty)
               == 1,
@@ -114,8 +136,8 @@ class Orders {
     }
     db.update(
         "insert into"
-            + " purchase(id,uid,request_id,signature,state,address,subtotal,amount,freight,discount,coupon)"
-            + " values(?,?,?,?,'PENDING',?,?,?,?,?,?)",
+            + " purchase(id,uid,request_id,signature,state,address,subtotal,amount,freight,discount,coupon,sale_id)"
+            + " values(?,?,?,?,'PENDING',?,?,?,?,?,?,?)",
         id,
         user,
         key,
@@ -125,7 +147,9 @@ class Orders {
         subtotal + freight - discount,
         freight,
         discount,
-        c.coupon);
+        c.coupon,
+        c.saleId);
+    if (c.saleId != null) sales.claim(c.saleId, user, id);
     for (Snapshot s : lines) {
       db.update(
           "insert into line_item(oid,sid,name,spec,art,qty,cents) values(?,?,?,?,?,?,?)",
@@ -136,9 +160,10 @@ class Orders {
           s.art,
           s.qty,
           s.price);
-      db.update("update preference set qty=0 where uid=? and sid=?", user, s.sid);
+      if (c.saleId == null)
+        db.update("update preference set qty=0 where uid=? and sid=?", user, s.sid);
     }
-    event(id, "PENDING", user, "已锁定库存");
+    event(id, "PENDING", user, c.saleId == null ? "已锁定库存" : "限时购 · 已锁定库存与名额");
     return id;
   }
 
@@ -204,7 +229,15 @@ class Orders {
               user);
         }
       }
-      if (!action.equals("pay")) db.update("update voucher set used_by=null where used_by=?", id);
+      if (!action.equals("pay")) {
+        if (order.get("sale_id") != null) sales.release(order.get("sale_id"), id);
+        if (order.get("coupon") != null)
+          db.update(
+              "update voucher set used_by=null where uid=? and cid=? and used_by=?",
+              order.get("uid"),
+              order.get("coupon"),
+              id);
+      }
     }
     event(
         id,
@@ -213,73 +246,5 @@ class Orders {
         Set.of("refund", "ship", "reject").contains(action)
             ? note
             : action.equals("pay") ? "模拟支付" : action.equals("accept") ? "模拟退款并回库" : "");
-  }
-}
-
-@RestController
-@RequestMapping("/api")
-class Transactions {
-  final Orders o;
-  final Accounts a;
-
-  Transactions(Orders o, Accounts a) {
-    this.o = o;
-    this.a = a;
-  }
-
-  @Scheduled(fixedDelay = 30000)
-  void expire() {
-    for (String id :
-        a.jdbc()
-            .queryForList(
-                "select id from purchase where state='PENDING' and created<=? limit 100",
-                String.class,
-                LocalDateTime.now().minusMinutes(o.ttl()))) {
-      try {
-        o.change(0, true, id, "expire", "");
-      } catch (Problem ignored) {
-      }
-    }
-  }
-
-  @PostMapping("/orders")
-  Object create(
-      HttpServletRequest r,
-      @RequestHeader("Idempotency-Key") String key,
-      @RequestBody Orders.Checkout c) {
-    return Map.of("id", o.create(a.require(r, "BUYER"), c, key));
-  }
-
-  record Change(String note) {}
-
-  @PostMapping("/orders/{id}/{action}")
-  void change(
-      HttpServletRequest r,
-      @PathVariable String id,
-      @PathVariable String action,
-      @RequestBody Change c) {
-    boolean seller = Set.of("ship", "accept", "reject").contains(action);
-    o.change(a.require(r, seller ? "SELLER" : "BUYER"), seller, id, action, c.note);
-  }
-
-  record Review(int stars, String body) {}
-
-  @PostMapping("/review/{id}/{sid}")
-  void review(
-      HttpServletRequest r, @PathVariable String id, @PathVariable int sid, @RequestBody Review v) {
-    check(v.stars >= 1 && v.stars <= 5, "评分需为 1–5");
-    check(
-        a.jdbc()
-                .update(
-                    "insert into feedback(oid,sid,stars,body) select l.oid,l.sid,?,? from line_item"
-                        + " l join purchase p on p.id=l.oid where p.uid=? and p.state='DONE' and"
-                        + " l.oid=? and l.sid=?",
-                    v.stars,
-                    field(v.body, 300),
-                    a.require(r, "BUYER"),
-                    id,
-                    sid)
-            == 1,
-        "仅可评价本人已完成的订单");
   }
 }
