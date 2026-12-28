@@ -1,0 +1,75 @@
+name: Prepare release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check release tag and both version files
+        run: |
+          python3 - <<'PY'
+          import json, os, re, xml.etree.ElementTree as ET
+          tag = os.environ["GITHUB_REF"]
+          version = ET.parse("pom.xml").findtext("{*}version")
+          assert re.fullmatch(r"\d+\.\d+\.\d+", version), version
+          assert tag == "refs/tags/v" + version, "Select the vX.Y.Z tag, not a branch"
+          assert json.load(open("web/package.json"))["version"] == version
+          PY
+  verify:
+    needs: version
+    uses: ./.github/workflows/verify.yml
+  integration:
+    needs: version
+    uses: ./.github/workflows/compose.yml
+  package:
+    needs: [verify, integration]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: kkshop-java21
+          path: target/tested
+      - name: Bundle the tested artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory target,src/main/resources/static -Force | Out-Null
+          Copy-Item target/tested/target/kkshop.jar target/kkshop.jar
+          Copy-Item target/tested/src/main/resources/static/THIRD-PARTY.md src/main/resources/static/THIRD-PARTY.md
+          ./scripts/package.ps1 -Destination target/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: |
+            target/release/*.zip
+            target/release/*-SHA256SUMS.txt
+          if-no-files-found: error
+  draft:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: assets
+      - name: Verify packages and create a draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd assets
+          unzip -q ./*-Windows.zip
+          sha256sum -c ./*-SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" ./*.zip ./*-SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
+            --title "KKShop $GITHUB_REF_NAME"

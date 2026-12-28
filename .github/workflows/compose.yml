@@ -4,6 +4,7 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -33,6 +34,15 @@ jobs:
           docker compose exec -T rabbit rabbitmqctl list_queues name | grep -F 'kkshop.notices.v1.dead'
           docker compose restart app
           node scripts/compose-smoke.mjs "$id"
+      - name: Verify fallback during outages and catch-up after recovery
+        run: |
+          docker compose stop rabbit redis
+          sleep 4
+          pending="$(node scripts/compose-smoke.mjs --offline)"
+          docker compose start redis rabbit
+          node scripts/compose-smoke.mjs --restored "$pending"
+      - name: Check authenticated reads with k6
+        run: docker run --rm -i --network host -e KKSHOP_TEST_RUN=isolated grafana/k6:1.0.0 run - < scripts/k6-read.js
       - if: failure()
         run: docker compose logs --tail=80 app
       - if: always()

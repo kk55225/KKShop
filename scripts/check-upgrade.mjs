@@ -82,7 +82,7 @@ let order, cart, initial;
 const stock = async () =>
   (await call("catalog")).goods.find((g) => g.sid === 3).stock;
 await run(process.argv[2], true, async (state) => {
-  assert.equal(state.version, "1.0.0-RC2");
+  assert(["1.0.0-RC2", "1.0.0"].includes(state.version));
   token = (await call("session/demo", { login: "buyer" })).token;
   initial = await stock();
   cart = {
@@ -95,7 +95,7 @@ await run(process.argv[2], true, async (state) => {
 });
 const next = "target/kkshop.jar";
 await run(next, true, async (state) => {
-  assert.notEqual(state.version, "1.0.0-RC2");
+  assert.equal(state.version, "1.2.0");
   assert.equal((await call("orders", cart)).id, order);
   assert.equal(await stock(), initial - 1);
   const rows = (await call("orders/page?q=" + order)).rows;
@@ -110,5 +110,5 @@ await run(next, false, async () => {
   await call("session/demo", { login: "seller" }, 403);
 });
 console.log(
-  "PASS RC2 → current: original idempotency key, amount, stock, cancellation and demo session isolation",
+  "PASS previous → current: original idempotency key, amount, stock, cancellation and demo session isolation",
 );

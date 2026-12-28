@@ -1,5 +1,7 @@
-param([Parameter(Mandatory)][string]$Bin,[string]$Scratch="target",[switch]$Benchmark)
+param([Parameter(Mandatory)][string]$Bin,[string]$Scratch="target",[switch]$Benchmark,[switch]$HttpLoad)
 $ErrorActionPreference='Stop'
+if($Benchmark -and $HttpLoad){throw 'Run the SQL and HTTP tests separately.'}
+if($HttpLoad -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot '../target/kkshop.jar'))){throw 'Build the JAR before testing HTTP.'}
 Set-Location (Join-Path $PSScriptRoot '..')
 $dir=New-Item -ItemType Directory -Path (Join-Path $Scratch ('qa-'+[guid]::NewGuid().ToString('N')))
 $daemon=Join-Path $Bin 'mysqld.exe'
@@ -26,7 +28,13 @@ try {
  if($LASTEXITCODE){throw 'db creation failed'}
  $env:TEST_DB_USER='root'
  $env:TEST_DB_URL="jdbc:mysql://127.0.0.1:$port/kkshop_test?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=Asia/Shanghai"
- if($Benchmark) {
+ if($HttpLoad){
+  $oldFlag=$env:KKSHOP_LOAD
+  try {
+   $env:KKSHOP_LOAD='disposable'
+   node ./scripts/http-load.mjs
+  } finally { $env:KKSHOP_LOAD=$oldFlag }
+ } elseif($Benchmark) {
   $env:TEST_DB_URL += '&rewriteBatchedStatements=true'
   mvn -B -ntp test '-Dtest=PaginationBenchmark'
  } else {
