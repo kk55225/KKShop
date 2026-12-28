@@ -6,7 +6,7 @@
 
 | 方法和路径 | 角色 | 用途 |
 | --- | --- | --- |
-| GET /status | 公开 | 返回 demo、lab、ready、status 与 version，初始化完成后 ready 为 true |
+| GET /status | 公开 | 返回 demo、lab、guide、ready、status 与 version，初始化完成后 ready 为 true |
 | POST /session/register | 公开 | login、password、nickname |
 | POST /session/login | 公开 | login、password |
 | POST /session/demo | 仅演示 | login 取 buyer、visitor、seller 或 staff |
@@ -25,6 +25,8 @@
 | GET /orders | 买家或卖家 | 兼容 RC1 数组返回格式，支持相同查询参数。每次最多 200 笔，以最后一笔 ID 继续 |
 | POST /orders/{id}/{action} | 按动作 | body 传 note，见下表 |
 | POST /review/{id}/{sid} | 买家 | 完成后提交 stars 和 body，每订单规格一次 |
+| POST /guide | 本地检索公开，模型辅助限买家 | 当前需求 query 最长 140 字符，maxCents 可省略，useModel 默认 false。每个商品只返回一项在售规格 |
+| GET /operations/restock | 卖家 | days 为 1 至 60 的整数，默认 14。返回在售规格的两周需求、目标库存和缺口 |
 | GET /operations/runtime | 管理员 | 当前 JVM、数据库池与最近 60 秒业务请求统计 |
 | GET /lab/runs | 演示模式下的管理员 | 当前进程最近八次实验中本人可见的记录 |
 | POST /lab/runs | 演示模式下的管理员 | 启动独立实验，返回带 id 的快照。已有实验时返回 429 |
@@ -78,6 +80,12 @@
 ```
 
 同一买家用相同请求号重试相同载荷会返回原订单号。改变活动编号、价格或地址需使用新请求号。名额售罄、价格变化、限购或用券冲突返回 409。
+
+## 选购和备货
+
+`POST /api/guide` 使用 JSON 请求体。例子为 `{"query":"图书馆自习，不要耳机","maxCents":30000,"useModel":false}`。返回 `topic`、`mode`、`fallback`、`minCents`、`maxCents` 和 `picks`，每项含 `sid`、`cents`、`stock` 和 `reason`。没有合适商品时返回空数组。`useModel=true` 需要买家令牌。`GET /api/status` 的 `guide` 表示配置模式，具体请求实际采用的路径以结果中的 `mode` 为准。
+
+`GET /api/operations/restock?days=14` 返回 `sid`、`stock`、`recent`、`previous`、`target`、`gap`。两周区间和计算方法见[导购与备货说明](shopping-guide.md)。
 
 ## 启动交易实验
 

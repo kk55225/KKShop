@@ -51,6 +51,7 @@ try {
     $libraries | Sort-Object | Set-Content -LiteralPath (Join-Path $bundle 'java-dependencies.sha256') -Encoding ascii
     Copy-Item -LiteralPath target/kkshop.jar -Destination (Join-Path $bundle 'KKShop.jar')
     Copy-Item -LiteralPath scripts/KKShop-start.cmd, LICENSE, THIRD_PARTY.md, SECURITY.md, CHANGELOG.md, scripts/START.txt -Destination $bundle
+    Copy-Item -LiteralPath scripts/SHOPPING-GUIDE.md -Destination (Join-Path $bundle 'SHOPPING-GUIDE.md')
     Copy-Item -LiteralPath src/main/resources/static/THIRD-PARTY.md -Destination (Join-Path $bundle 'web-licenses.md')
     Compress-Archive -LiteralPath $bundle -DestinationPath $windows -CompressionLevel NoCompression
     $hashes = foreach ($file in $source, $windows, (Join-Path $bundle 'KKShop.jar')) {

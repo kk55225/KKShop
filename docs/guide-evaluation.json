@@ -1,0 +1,273 @@
+{
+  "version": "1.6.0",
+  "engine": "offline",
+  "passed": 24,
+  "total": 24,
+  "results": [
+    {
+      "query": "去图书馆自习，三百元以内",
+      "expected": "阅读灯",
+      "rule": {
+        "max": 30000
+      },
+      "results": [
+        "折臂阅读灯",
+        "布面方格本",
+        "双针小座钟",
+        "分格笔筒"
+      ],
+      "pass": true
+    },
+    {
+      "query": "工位办公，想改造一下桌面",
+      "expected": "键盘",
+      "rule": {},
+      "results": [
+        "双色迷你键盘",
+        "鹅卵石鼠标",
+        "方格桌面音箱",
+        "折臂阅读灯"
+      ],
+      "pass": true
+    },
+    {
+      "query": "周末和朋友去野餐，最多200元",
+      "expected": "提灯",
+      "rule": {
+        "max": 20000
+      },
+      "results": [
+        "营地提灯",
+        "提环随行瓶",
+        "短檐便帽"
+      ],
+      "pass": true
+    },
+    {
+      "query": "上下班通勤，预算不超过150元",
+      "expected": "随行瓶",
+      "rule": {
+        "max": 15000
+      },
+      "results": [
+        "宽带帆布袋",
+        "弯柄长伞",
+        "提环随行瓶",
+        "双口充电头"
+      ],
+      "pass": true
+    },
+    {
+      "query": "健身训练，排除哑铃",
+      "expected": "跳绳",
+      "rule": {
+        "exclude": "哑铃"
+      },
+      "results": [
+        "软木瑜伽垫",
+        "握柄跳绳",
+        "训练篮球",
+        "练习球拍"
+      ],
+      "pass": true
+    },
+    {
+      "query": "在家喝茶，找点居家好物",
+      "expected": "陶杯",
+      "rule": {},
+      "results": [
+        "圆耳陶杯",
+        "提梁茶壶",
+        "窄口花器",
+        "条纹靠枕"
+      ],
+      "pass": true
+    },
+    {
+      "query": "喜欢听歌，预算500元",
+      "expected": "耳机",
+      "rule": {
+        "max": 50000
+      },
+      "results": [
+        "弧形降噪耳机",
+        "方格桌面音箱",
+        "便携收音机"
+      ],
+      "pass": true
+    },
+    {
+      "query": "送同学生日礼物，一百块以内",
+      "expected": "陶杯",
+      "rule": {
+        "max": 10000
+      },
+      "results": [
+        "圆耳陶杯",
+        "布面方格本",
+        "双针小座钟",
+        "宽带帆布袋"
+      ],
+      "pass": true
+    },
+    {
+      "query": "深绿台灯",
+      "expected": "阅读灯",
+      "rule": {
+        "spec": "深绿"
+      },
+      "results": [
+        "折臂阅读灯"
+      ],
+      "pass": true
+    },
+    {
+      "query": "通勤书包",
+      "expected": "双肩包",
+      "rule": {},
+      "results": [
+        "卷口双肩包"
+      ],
+      "pass": true
+    },
+    {
+      "query": "200元以内的充电器",
+      "expected": "充电头",
+      "rule": {
+        "max": 20000
+      },
+      "results": [
+        "双口充电头"
+      ],
+      "pass": true
+    },
+    {
+      "query": "日历",
+      "expected": "翻页历",
+      "rule": {},
+      "results": [
+        "桌面翻页历"
+      ],
+      "pass": true
+    },
+    {
+      "query": "耳机 米白",
+      "expected": "耳机",
+      "rule": {
+        "spec": "米白"
+      },
+      "results": [
+        "弧形降噪耳机"
+      ],
+      "pass": true
+    },
+    {
+      "query": "露营，不要提灯，100到250元",
+      "expected": "收纳箱",
+      "rule": {
+        "min": 10000,
+        "max": 25000,
+        "exclude": "提灯"
+      },
+      "results": [
+        "露营收纳箱",
+        "提环随行瓶"
+      ],
+      "pass": true
+    },
+    {
+      "query": "预算 300 的阅读灯",
+      "expected": "阅读灯",
+      "rule": {
+        "max": 30000
+      },
+      "results": [
+        "折臂阅读灯"
+      ],
+      "pass": true
+    },
+    {
+      "query": "100到170元的运动装备",
+      "expected": "瑜伽垫",
+      "rule": {
+        "min": 10000,
+        "max": 17000
+      },
+      "results": [
+        "软木瑜伽垫",
+        "训练篮球",
+        "提环随行瓶"
+      ],
+      "pass": true
+    },
+    {
+      "query": "三十九块钱买方格本",
+      "expected": "方格本",
+      "rule": {
+        "max": 3900
+      },
+      "results": [
+        "布面方格本"
+      ],
+      "pass": true
+    },
+    {
+      "query": "商品价格低于39元",
+      "expected": null,
+      "rule": {},
+      "results": [],
+      "pass": true
+    },
+    {
+      "query": "1元以内的耳机",
+      "expected": null,
+      "rule": {},
+      "results": [],
+      "pass": true
+    },
+    {
+      "query": "一台电冰箱",
+      "expected": null,
+      "rule": {},
+      "results": [],
+      "pass": true
+    },
+    {
+      "query": "想找笔记本电脑",
+      "expected": null,
+      "rule": {},
+      "results": [],
+      "pass": true
+    },
+    {
+      "query": "帮我挑围巾",
+      "expected": null,
+      "rule": {},
+      "results": [],
+      "pass": true
+    },
+    {
+      "query": "帮我挑个台灯，预算500元",
+      "expected": null,
+      "rule": {
+        "limit": 10000
+      },
+      "results": [],
+      "pass": true
+    },
+    {
+      "query": "露营，预算两百五十元",
+      "expected": "提灯",
+      "rule": {
+        "limit": 18000,
+        "max": 18000
+      },
+      "results": [
+        "营地提灯",
+        "提环随行瓶",
+        "短檐便帽"
+      ],
+      "pass": true
+    }
+  ]
+}

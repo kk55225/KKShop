@@ -1,0 +1,58 @@
+{
+  "database": "MySQL",
+  "slots": 12,
+  "reads": [
+    {
+      "path": "catalog",
+      "concurrency": 4,
+      "requests": 500,
+      "p50ms": 4.44,
+      "p95ms": 8.42,
+      "p99ms": 12.79,
+      "unexpected": 0,
+      "rps": 798
+    },
+    {
+      "path": "catalog",
+      "concurrency": 16,
+      "requests": 500,
+      "p50ms": 11.07,
+      "p95ms": 16.11,
+      "p99ms": 18.25,
+      "unexpected": 0,
+      "rps": 1404
+    },
+    {
+      "path": "orders/page?seller=true&size=20",
+      "concurrency": 4,
+      "requests": 500,
+      "p50ms": 6.6,
+      "p95ms": 8.43,
+      "p99ms": 9.44,
+      "unexpected": 0,
+      "rps": 594
+    },
+    {
+      "path": "orders/page?seller=true&size=20",
+      "concurrency": 16,
+      "requests": 500,
+      "p50ms": 14.8,
+      "p95ms": 20.71,
+      "p99ms": 23.6,
+      "unexpected": 0,
+      "rps": 1060
+    }
+  ],
+  "version": "1.6.0",
+  "checkout": {
+    "buyers": 24,
+    "concurrency": 24,
+    "submissions": 72,
+    "attempts": 105,
+    "throttled": 33,
+    "uniqueOrders": 12,
+    "remaining": 0,
+    "restored": 12
+  },
+  "balanced": 6
+}
