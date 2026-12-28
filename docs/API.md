@@ -4,16 +4,20 @@
 
 | 方法和路径 | 角色 | 用途 |
 | --- | --- | --- |
-| GET /status | 公开 | 返回演示开关、运行状态与打包版本 |
+| GET /status | 公开 | 返回 demo、ready、status 与 version，初始化完成后 ready 为 true |
 | POST /session/register | 公开 | login、password、nickname |
 | POST /session/login | 公开 | login、password |
 | POST /session/demo | 仅演示 | login 取 buyer、visitor、seller 或 staff |
 | GET /me · PUT /me | 登录 | 资料读取或提交 nickname、address，可传 oldPass、newPass |
 | POST /logout | 登录 | 撤销当前令牌 |
-| GET /catalog | 公开 | categories、goods、coupons。卖家传 ?seller=true 包含下架商品 |
+| GET /catalog | 公开 | categories、goods、coupons、flashSales 与服务器毫秒时间 serverNow。卖家传 ?seller=true 包含下架商品 |
 | GET /reviews/{pid} | 公开 | 最近 30 条评价 |
 | GET /bag · PUT /bag/{sid} | 买家 | 购物车、收藏和券。更新传 qty、saved |
 | POST /claim/{cid} | 买家 | 领取活动券，每人一次 |
+| POST /flash-sales | 管理员 | sid、cents、quota、minutes，立即开始。同规格同时只能有一个活动 |
+| POST /flash-sales/{id}/stop | 管理员 | 提前停止，保留既有订单 |
+| GET /notices | 买家 | 最近 20 条本人通知，返回 event_id、oid、state、created、seen |
+| PUT /notices/{id}/seen | 买家 | 按事件编号标记已读，非本人通知返回 404 |
 | POST /orders | 买家 | 必传 Idempotency-Key，返回 id |
 | GET /orders/page | 买家或卖家 | 新版分页，返回 rows 与 nextCursor。买家仅看本人，卖家传 ?seller=true |
 | GET /orders | 买家或卖家 | 兼容 RC1 数组返回格式，支持相同查询参数。每次最多 200 笔，以最后一笔 ID 继续 |
@@ -37,7 +41,7 @@
 | size | 1 到 200。新版默认 20，旧接口默认 200，网页默认 10 |
 | after | 前一页末笔订单的完整 ID。首屏省略，筛选条件改变后清空，买家不可使用他人的订单定位 |
 
-每笔订单包含 items 和 events，不返回总页数。游标无效或分页参数越界返回 400。排序和读写并发边界见[修复记录](order-reliability.md)。
+每笔订单包含 items、events 与 saleId，普通订单的 saleId 为空，不返回总页数。游标无效或分页参数越界返回 400。排序和读写并发边界见[修复记录](order-reliability.md)。
 
 ## 提交订单
 
@@ -50,6 +54,21 @@
   "items": [{"sid": 1, "qty": 1, "cents": 45900}]
 }
 ```
+
+限时购在同一接口传 `saleId`，从 `catalog.flashSales` 读取该活动的 `id`、`sid` 和 `cents`。只允许一件且不能用券。下例仅适用于新演示库、首场活动仍在进行时。
+
+```json
+{
+  "address": "演示路 18 号",
+  "saleId": 1,
+  "coupon": null,
+  "items": [{"sid": 5, "qty": 1, "cents": 29900}]
+}
+```
+
+同一买家用相同请求号重试相同载荷会返回原订单号。改变活动编号、价格或地址需使用新请求号。名额售罄、价格变化、限购或用券冲突返回 409。
+
+## 操作订单
 
 | 动作 | 操作者 | note |
 | --- | --- | --- |

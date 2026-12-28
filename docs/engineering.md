@@ -15,6 +15,11 @@ erDiagram
   SKU ||--o{ LINE_ITEM : identifies
   PURCHASE ||--|{ LINE_ITEM : contains
   PURCHASE ||--|{ HISTORY : records
+  SKU ||--o{ FLASH_SALE : offers
+  FLASH_SALE o|--o{ PURCHASE : discounts
+  FLASH_SALE ||--o{ SALE_CLAIM : allocates
+  PURCHASE ||--o| SALE_CLAIM : reserves
+  HISTORY ||--o| ORDER_NOTICE : delivers
   LINE_ITEM ||--o| FEEDBACK : receives
   MEMBER ||--o{ VOUCHER : owns
   CAMPAIGN ||--o{ VOUCHER : grants
@@ -23,7 +28,7 @@ erDiagram
 ## 交易约束
 
 - 金额单位为分。服务端复查上架状态、价格、库存、领券归属和门槛。同一用户的结算串行处理，商品按规格 ID 排序后锁定，扣减还需满足库存条件。任何一项失败都会回滚。
-- 同一买家用同一个 `Idempotency-Key` 重试相同请求时返回原订单号。地址、优惠券或商品清单变更会被拒绝。商品名称、价格、图号和规格随订单保存。
+- 同一买家用同一个 `Idempotency-Key` 重试相同请求时返回原订单号。地址、优惠券、活动或商品清单变更会被拒绝。商品名称、价格、图号和规格随订单保存。
 - 待支付可转为已支付、已取消或超时关闭。已支付可发货，已发货可确认收货。已支付、已发货或已完成均可申请全单退款。卖家拒绝时恢复原状态，接受后返还库存、撤销销量、释放优惠券。
 - 每 30 秒扫描最多 100 笔超时订单。支付时另行检查时限。卖家确认退货代表模拟验收入库。每次变更写入订单历史，列表中的明细和进度采用批量查询。
 - 成交图按下单日统计当前待发货、待收货和已完成订单。退款率为已退款笔数除以全部订单数。此口径用于演示，不做财务结算。
@@ -34,12 +39,13 @@ erDiagram
 | --- | --- |
 | PORT / BIND | 4180 / 127.0.0.1 |
 | DB_URL / DB_USER / DB_PASSWORD | 进程内 H2。若接入 MySQL 8.4 请使用新库，保持应用和数据库时区一致 |
-| DEMO | true，首次在空用户表中插入 4 个账号、9 笔订单和 1 个领券活动 |
+| DEMO | true，首次在空用户表中插入 4 个账号、9 笔订单、1 个领券活动与 1 个限时购活动 |
+| BOOTSTRAP_ADMIN_PASSWORD | 默认留空。关闭演示模式后可一次性初始化管理员，见[部署说明](operations.md) |
 | ORDER_MINUTES | 30，使用正整数 |
 | CACHE | false。启用时通过 SPRING_DATA_REDIS_HOST 等配置连接，分类缓存 45 秒，事务提交后失效，连接错误时回查数据库 |
 | EVENTS | false。启用时使用 SPRING_RABBITMQ_HOST、SPRING_RABBITMQ_USERNAME 和 SPRING_RABBITMQ_PASSWORD 配置连接 |
 
-RabbitMQ 发布任务每 5 秒尝试发送至持久队列 `kkshop.order.v1`，每批最多 50 条。收到确认后才标记已发送。重试可能导致重复，外接消费者需按 history.id 去重。首次启用也会发送历史未发布记录。默认 Compose 只启动商城和 MySQL，未包含消息消费者。
+默认异步任务直接在数据库中生成通知，无需其他服务。开启 RabbitMQ 后改为传递历史事件编号，代理确认后标记已发布。通知表主键确保同一事件只生成一条通知。详见[部署、重试和恢复](operations.md)。
 
 ## 如何复测
 
@@ -47,7 +53,10 @@ RabbitMQ 发布任务每 5 秒尝试发送至持久队列 `kkshop.order.v1`，�
 
 | 本地验收 | 预期与实测 |
 | --- | --- |
-| H2 与 MySQL 8.4.10 | 各通过 9 个 JUnit 测试，含 4 项订单查询与看板回归 |
+| H2 与 MySQL 8.4.10 | 两轮各 15 项 JUnit 测试通过，包含双库集成和代理确认模拟 |
+| 限时购 | 60 个买家争抢 7 份名额，成功 7 单，拒绝 53 单。活动价、限购、停止、过期、退款和回补均有断言 |
+| 消息 | 同一事件并发投递 12 次生成 1 条通知，重复投递保持已读。模拟拒绝与退回时保留待投递标记 |
+| 升级 | 临时 H2 文件从 RC2 启动并升级到当前 JAR，验证重复请求、存量订单、取消和旧体验令牌 |
 | 库存并发 | 100 位买家、20 个工作线程争抢 10 件库存，成功 10 笔，剩余 0 |
 | 重复操作 | 同一请求提交 16 次产生 1 单，8 次并发取消仅 1 次生效 |
 | 交易回滚 | 多规格中一项无货时整单回滚，超时和退款只释放一次 |
@@ -65,4 +74,4 @@ mvn -B -ntp verify
 npm test --prefix web
 ```
 
-最后一条命令会在单独的随机本机端口启动 H2 演示进程，自动跑完页面、接口和 [201 笔新增订单回归](order-reliability.md)，退出时关闭该进程。日志与测试截图留在 `target`。在 web 目录中设置 `SHOTS=../docs` 可更新展示截图。GitHub Actions 配置见 [verify.yml](../.github/workflows/verify.yml)。本机未运行 Docker、远程 Actions、Redis 或 RabbitMQ 联调。
+最后一条命令会在本机随机端口依次启动演示和非演示进程，自动跑完页面、接口、[201 笔新增订单回归](order-reliability.md)、活动通知与管理员初始化，结束后关闭进程。[分页基准](benchmark.md)与 [RC2 升级演练](operations.md)可单独运行。日志与测试截图留在 `target`。在 web 目录中设置 `SHOTS=../docs` 可更新展示截图。GitHub Actions 配置见 [verify.yml](../.github/workflows/verify.yml)。本机未运行 Docker、远程 Actions、Redis 或 RabbitMQ 联调。

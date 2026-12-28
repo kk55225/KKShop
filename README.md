@@ -6,13 +6,20 @@
 
 **Java 21 · Spring Boot 4 · Vue 3 · TypeScript · MySQL 8.4 / H2 · MIT**
 
-**1.0.0-RC2**　卖家可以从「待发货」直达处理列表，按订单号、商品名和状态搜索全部历史订单。回归测试在目标订单后再新增 201 笔，核对卖家发货、买家查单与看板统计。
+**1.0.0**　支持限时购、订单通知与非演示模式。默认一台电脑、一个 JAR 即可体验。可选的 MySQL、Redis 和 RabbitMQ 组合用于观察持久化与异步投递。
+
+| 可以复现的问题 | 本地验证结果 |
+| --- | --- |
+| [60 位买家抢 7 份活动名额](src/test/java/shop/FlashSaleTest.java) | 成功 7 单，库存减少 7 件，活动名额归零 |
+| [同一事件并发投递 12 次](src/test/java/shop/OrderInboxTest.java) | 只生成一条通知，再次投递保留已读状态 |
+| [5 万单中的深分页](docs/benchmark.md) | 从第 45,001 笔开始读取 20 个订单号，MySQL 本机中位耗时从 6.656 ms 降至 1.054 ms |
+| [订单落到第 200 笔之后](docs/order-reliability.md) | 卖家仍可搜索、发货，买家可核对运单 |
 
 ![商城首页，含自绘商品插画与分类筛选](docs/shop.png)
 
 ## 快速体验
 
-只需 Java 21 即可运行已构建的 JAR。若从源码开始，请准备 JDK 21、Maven 3.9 和 Node.js 22.12+，在仓库根目录运行以下命令。
+只需 Java 21 即可运行已构建的 JAR。Windows 用户可解压发行包后双击 `KKShop-start.cmd`。若从源码开始，请准备 JDK 21、Maven 3.9 和 Node.js 22.12+，在仓库根目录运行以下命令。
 
 ```sh
 npm ci --prefix web
@@ -24,6 +31,14 @@ java -jar target/kkshop.jar
 打开 [买家首页](http://127.0.0.1:4180/)，点击右上角登录，选择「体验买家」。另开一个独立标签页访问 [卖家中心](http://127.0.0.1:4180/seller)，选择「体验卖家」。会话按标签页保存，若新页继承了登录状态，可使用隐私窗口。
 
 > 默认只监听本机。演示入口允许直接取得管理员身份。请填写虚构资料，勿暴露到公网。支付、退款与物流均为模拟操作。默认 H2 数据随进程退出而清空。
+
+### 两分钟体验限时购
+
+1. 在新演示库用「体验买家」登录，首页选择双色迷你键盘的「立即抢购」。普通售价 369 元，活动价 299 元，免运费。
+2. 填写虚构地址并确认。订单会标为「限时购」。在「我的订单」取消，回首页核对名额恢复。打开「通知」可以定位到刚才的订单。
+3. 在另一会话以「体验卖家」进入「限时购」，选择尚未参与的商品规格，设置价格、总量和持续时间。发布后刷新买家首页，尝试购买或提前停止活动。
+
+[手机结算](docs/sale-phone.png) · [订单通知](docs/notices.png) · [通知定位](docs/sale-order.png) · [活动管理](docs/sales.png) · [交易约束与消息恢复](docs/operations.md)
 
 ### 一次能核对金额的演示
 
@@ -41,6 +56,8 @@ java -jar target/kkshop.jar
 | 场景 | 实现 |
 | --- | --- |
 | 商品体验 | 6 类、36 件商品、72 个规格与 108 张本地插画。可按价格、库存、销量筛选，支持收藏、最近浏览与规格切换 |
+| 限时购 | 每个活动每人一件，独立结算。活动名额与商品库存分别校验，失败整单回滚 |
+| 订单通知 | 买家查看最近 20 条动态，点击定位并标记已读。消息中只传历史事件编号 |
 | 结算 | 服务端计算金额，满 99 元免运费。提交时核价、锁库存、绑定优惠券并保存商品快照 |
 | 异常恢复 | 重复提交返回原订单。取消、超时和同意退款时回库并释放券，已过期的券无法再使用 |
 | 店铺管理 | 新建商品、上下架、修改规格、推荐位、库存调整、发券、分类、操作记录和角色管理 |
@@ -52,6 +69,8 @@ java -jar target/kkshop.jar
 
 | 需要验证的行为 | 可运行的证据 |
 | --- | --- |
+| 限时购、通知与移动端 | [浏览器验收](web/sale-test.mjs) · [投递确认测试](src/test/java/shop/OrderRelayTest.java) |
+| 演示开关与跨版本升级 | [身份边界](src/test/java/shop/AccountPolicyTest.java) · [RC2 升级脚本](scripts/check-upgrade.mjs) |
 | 重复提交与库存争抢 | [CheckoutTest](src/test/java/shop/CheckoutTest.java) |
 | 同一时间的多笔订单、同日汇总、查看权限 | [OrderQueryTest](src/test/java/shop/OrderQueryTest.java) |
 | 较早的待发货订单可以被搜到并处理 | [浏览器和接口回归](web/order-regression.mjs) |
@@ -60,7 +79,9 @@ java -jar target/kkshop.jar
 
 安装 Docker Compose v2 后在根目录执行 `docker compose up -d --build`。先停止占用 4180 的本地 JAR。数据库在内部网络，首次运行将随机凭据与数据存入独立命名卷。`docker compose down` 停止服务并保留卷。不要单独删除凭据卷。
 
-也可以为 JAR 配置 `DB_URL`、`DB_USER`、`DB_PASSWORD`，连接一个**空的独立 MySQL 库**。应用会自动执行 Flyway 迁移。请勿连接旧版商城或业务库。这里使用新表结构，未包含旧版数据迁移。
+非演示账号初始化、RC2 升级、可选中间件与验证边界见[部署和恢复说明](docs/operations.md)。本地已完成双库回归和浏览器验收，Docker 全栈及远端 Actions 结果需在具备相应服务的环境核验。
+
+也可以为 JAR 配置 `DB_URL`、`DB_USER`、`DB_PASSWORD`，连接一个**空的独立 MySQL 库**。应用会自动执行 Flyway 迁移。从 RC2 升级请先在备份副本演练。早期不同表结构的商城不在迁移范围内，切勿直接连接业务库。
 
 ## 开发入口
 
