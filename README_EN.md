@@ -4,7 +4,19 @@
 
 A Chinese-language storefront and seller console for studying transactional commerce. Explore the same order from both sides, from a coupon and a stock reservation through shipment, review and refund. The catalog includes 36 fictional products, 72 variants and 108 locally generated illustrations.
 
-**1.2.0** adds a [reconciliation dashboard](docs/operations.png), audited notification replay, bounded checkout concurrency, a local category cache and [offline Swagger UI](docs/api-docs.png). The [HTTP load test](docs/http-load.md) uses 24 buyer sessions and verifies that 72 logical submissions produce exactly 12 orders. After cancellation, all stock and offer slots are restored.
+## v1.5.0 · Transaction lab
+
+**If a successful order loses its response, what happens when the buyer tries again?** Compare a conditional update, a pessimistic row lock and optimistic version checks in three separate H2 databases. Replay every sale, inspect stock changes and export CSV or JSON. The lab simulates response loss and redelivery while executing real SQL transactions. It never writes to the shop's inventory.
+
+![Replaying sale 53 of 80](docs/lab.png)
+
+Open [the lab](http://127.0.0.1:4195/lab) in the Windows demo or use [the JAR's default port](http://127.0.0.1:4180/lab). Choose 体验卖家 → 响应丢失 → 开始实验. The bundled [sample](docs/lab-sample.json) covers 240 buyers per strategy, 80 sales and 80 successful retries per group. Run `node scripts/check-lab.mjs docs/lab-sample.json` from the source root to verify the replay offline.
+
+[Lab guide](docs/trade-lab.md) · [60-second API metrics](docs/runtime.png) · [Version history](docs/versions.md)
+
+## Storefront
+
+The seller console includes a [reconciliation dashboard](docs/operations.png), audited notification replay, bounded checkout concurrency, a local category cache and [offline Swagger UI](docs/api-docs.png). The [HTTP load test](docs/http-load.md) uses 24 buyer sessions and verifies that 72 logical submissions produce exactly 12 orders. After cancellation, all stock and offer slots are restored.
 
 The shop supports [limited-time offers](docs/sales.png), [mobile checkout](docs/sale-phone.png) and [order notifications](docs/notices.png). One purchase per buyer and offer is enforced in the same transaction as the stock update. Cancellations, expiry and approved refunds release both resources.
 
@@ -12,7 +24,7 @@ The shop supports [limited-time offers](docs/sales.png), [mobile checkout](docs/
 
 ## Run locally
 
-For the Windows demo, install Java 21, extract the release ZIP and double-click `KKShop-start.cmd`. Open [the storefront](http://127.0.0.1:4188/) or [Swagger UI](http://127.0.0.1:4188/api-docs.html). The launcher uses port 4188. Running the JAR directly uses port 4180.
+For the Windows demo, install Java 21, extract the release ZIP and double-click `KKShop-start.cmd`. Open [the storefront](http://127.0.0.1:4195/) or [Swagger UI](http://127.0.0.1:4195/api-docs.html). The launcher uses port 4195. Running the JAR directly uses port 4180.
 
 To build from source, use JDK 21, Maven 3.9 and Node.js 22.12 or later. Run from the repository root.
 
@@ -25,7 +37,7 @@ java -jar target/kkshop.jar
 
 Open the [store](http://127.0.0.1:4180/), choose 登录 and 体验买家. Open the [seller console](http://127.0.0.1:4180/seller) in a separate browser session and choose 体验卖家. The green headphones cost CNY 459. Claim and apply the starter voucher to pay CNY 439 with free shipping.
 
-The default H2 database resets on exit. For local persistence use `docker compose up -d --build` with Docker Compose v2 and a free port 4180. Flyway supports fresh installations and upgrades from RC2 and 1.0.0. Back up existing data and rehearse upgrades on a copy. Unrelated legacy schemas are unsupported.
+The default H2 database resets on exit. For local persistence use `docker compose up -d --build` with Docker Compose v2 and a free port 4180. Flyway supports fresh installations and upgrades from RC1, RC2, 1.0.0 and 1.2.0. Back up existing data and rehearse upgrades on a copy. Unrelated legacy schemas are unsupported.
 
 **Keep the demo on loopback.** Demo access includes an administrator session. All payments, tracking and refunds are simulated. Use fictional data only.
 

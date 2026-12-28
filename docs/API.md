@@ -6,7 +6,7 @@
 
 | 方法和路径 | 角色 | 用途 |
 | --- | --- | --- |
-| GET /status | 公开 | 返回 demo、ready、status 与 version，初始化完成后 ready 为 true |
+| GET /status | 公开 | 返回 demo、lab、ready、status 与 version，初始化完成后 ready 为 true |
 | POST /session/register | 公开 | login、password、nickname |
 | POST /session/login | 公开 | login、password |
 | POST /session/demo | 仅演示 | login 取 buyer、visitor、seller 或 staff |
@@ -25,6 +25,11 @@
 | GET /orders | 买家或卖家 | 兼容 RC1 数组返回格式，支持相同查询参数。每次最多 200 笔，以最后一笔 ID 继续 |
 | POST /orders/{id}/{action} | 按动作 | body 传 note，见下表 |
 | POST /review/{id}/{sid} | 买家 | 完成后提交 stars 和 body，每订单规格一次 |
+| GET /operations/runtime | 管理员 | 当前 JVM、数据库池与最近 60 秒业务请求统计 |
+| GET /lab/runs | 演示模式下的管理员 | 当前进程最近八次实验中本人可见的记录 |
+| POST /lab/runs | 演示模式下的管理员 | 启动独立实验，返回带 id 的快照。已有实验时返回 429 |
+| GET /lab/runs/{id} | 创建者 | 取得状态、进度、结果与回放明细。无权访问或已淘汰时返回 404 |
+| POST /lab/runs/{id}/cancel | 创建者 | 请求停止，轮询快照确认最终状态 |
 | GET /operations/report | 管理员 | 只读核对，返回 checks、delivery、cache、transport、checkedAt 和记录数 |
 | POST /operations/notices/{id}/retry | 管理员 | 按历史事件编号补发已发布满 60 秒且未送达的通知，不改变订单状态。重复或不符合条件返回 409 |
 | GET /management | 卖家 | 销量、统计、流水与审计。仅管理员返回会员列表 |
@@ -73,6 +78,22 @@
 ```
 
 同一买家用相同请求号重试相同载荷会返回原订单号。改变活动编号、价格或地址需使用新请求号。名额售罄、价格变化、限购或用券冲突返回 409。
+
+## 启动交易实验
+
+`POST /api/lab/runs` 示例。须同时开启 `DEMO` 和 `LAB`，关闭时所有实验接口均返回 403。策略数组允许 1 至 3 个不同枚举，按给定顺序执行。详见[实验边界](trade-lab.md)。
+
+```json
+{
+  "buyers": 240,
+  "stock": 80,
+  "parallelism": 12,
+  "scenario": "RETRY",
+  "strategies": ["CONDITIONAL", "LOCK", "VERSION"]
+}
+```
+
+`scenario` 可选 `NORMAL`、`ROLLBACK`、`RETRY` 或 `REDELIVER`。启动后用返回的 `id` 查询。`completed` 的目标为买家数乘以策略数，状态由 `RUNNING` 变为 `DONE`、`CANCELLED` 或 `FAILED`。只有完成的实验可在页面导出。时间字段后缀 `Us` 表示微秒。
 
 ## 操作订单
 

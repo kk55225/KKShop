@@ -70,6 +70,10 @@ jobs:
           cd assets
           unzip -q ./*-Windows.zip
           sha256sum -c ./*-SHA256SUMS.txt
+          notes=(--generate-notes)
+          if unzip -p ./*-source.zip "KKShop/docs/RELEASE-$GITHUB_REF_NAME.md" > "$RUNNER_TEMP/release.md" && test -s "$RUNNER_TEMP/release.md"; then
+            notes=(--notes-file "$RUNNER_TEMP/release.md")
+          fi
           gh release create "$GITHUB_REF_NAME" ./*.zip ./*-SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft "${notes[@]}" \
             --title "KKShop $GITHUB_REF_NAME"

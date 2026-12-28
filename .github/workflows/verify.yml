@@ -70,6 +70,10 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm test
+      - name: Cross-check bundled and freshly exported transaction replays
+        run: |
+          node scripts/check-lab.mjs docs/lab-sample.json
+          node scripts/check-lab.mjs target/lab-sample.json
       - name: Archive tested JAR
         uses: actions/upload-artifact@v4
         with:
@@ -77,6 +81,7 @@ jobs:
           path: |
             target/kkshop.jar
             target/http-load.json
+            target/lab-sample.json
             LICENSE
             THIRD_PARTY.md
             src/main/resources/static/THIRD-PARTY.md
