@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { Boxes, RefreshCw, ArrowUpRight, Search } from "@lucide/vue";
-import { api, useStore, photo, type Item } from "./main";
+import { api, useStore, photo, type Item } from "./store";
 type Demand = {
   sid: number;
   stock: number;
@@ -10,7 +10,8 @@ type Demand = {
   target: number;
   gap: number;
 };
-defineEmits<{ edit: [Item] }>();
+const props = defineProps<{ low: boolean }>();
+defineEmits<{ edit: [Item]; all: [] }>();
 const s = useStore();
 const days = ref(14),
   query = ref(""),
@@ -27,6 +28,7 @@ const shown = computed(() =>
     if (
       !p ||
       (!r.gap && onlyGap.value) ||
+      (props.low && r.stock > 5) ||
       !(p.name + p.spec).includes(query.value.trim())
     )
       return [];
@@ -94,12 +96,15 @@ watch([days, () => s.goods], load, { immediate: true });
           type="search" /></label
       ><label><input v-model="onlyGap" type="checkbox" /> 仅看需补货</label>
     </div>
+    <button v-if="low" class="soft" @click="$emit('all')">
+      在售库存 ≤ 5 件 · 清除筛选 ×
+    </button>
     <div class="empty" v-if="error" role="alert">
       {{ error }} <button @click="load">重试</button>
     </div>
     <div class="empty" v-else-if="busy">正在计算…</div>
     <div v-else-if="!shown.length" class="empty">
-      {{ query ? "没有匹配的规格" : "当前没有需要补货的规格" }}
+      {{ query || low ? "没有匹配的规格" : "当前没有需要补货的规格" }}
     </div>
     <div class="panel" v-else>
       <div class="row headings">

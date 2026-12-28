@@ -9,12 +9,14 @@ import {
   RefreshCw,
   ChevronRight,
 } from "@lucide/vue";
-import { api, photo, price, useStore, type Item } from "./main";
+import { api, photo, price, useStore, type Item } from "./store";
+import BundlePlanner from "./BundlePlanner.vue";
 const s = useStore();
 const props = defineProps<{ selected: number[] }>();
 const emit = defineEmits<{
   open: [Item];
   toggle: [Item];
+  compare: [Item[], number];
   login: [];
   shop: [];
   budget: [number | null];
@@ -100,6 +102,7 @@ async function find(example?: string) {
   } catch (e) {
     error.value = (e as Error).message;
     response.value = undefined;
+    emit("budget", null);
   } finally {
     busy.value = false;
   }
@@ -194,7 +197,7 @@ async function find(example?: string) {
           <span v-if="response.minCents !== null"
             >最低 {{ price(response.minCents) }}</span
           ><span v-if="response.maxCents !== null"
-            >不超过 {{ price(response.maxCents) }}</span
+            >单件 ≤ {{ price(response.maxCents) }}</span
           ><small class="flex"
             ><ShieldCheck :size="16" />{{ names[response.mode] }}</small
           >
@@ -204,6 +207,13 @@ async function find(example?: string) {
         模型未返回可用结果，本次已改用本地检索。
       </p>
       <p v-if="dirty" class="alert">条件已改变，点击「帮我挑」更新下方结果。</p>
+      <BundlePlanner
+        v-if="!dirty && results.length >= 2"
+        :items="results.map((r) => r.product)"
+        :limit="response.maxCents"
+        :selected="selected"
+        @compare="(items, total) => emit('compare', items, total)"
+      />
       <div class="choices" v-if="results.length">
         <article v-for="{ product: p, why } in results" :key="p.sid">
           <button
@@ -273,8 +283,8 @@ async function find(example?: string) {
         <p>按单件标价筛选，只显示当前在售且有库存的规格。</p>
       </div>
       <div>
-        <b>03　一起比较</b>
-        <p>最多选择三款商品查看差价。加入购物袋前由你确认。</p>
+        <b>03　按总预算搭配</b>
+        <p>点「帮我配一套」，试算含运费的组合，也可以指定必选商品。</p>
       </div>
     </div>
   </section>

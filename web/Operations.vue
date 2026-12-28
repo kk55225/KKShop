@@ -12,7 +12,7 @@ import {
   ScanLine,
   X,
 } from "@lucide/vue";
-import { api, say, status } from "./main";
+import { api, say, status } from "./store";
 
 type Delay = { id: number; oid: string; state: string; sent: string };
 type Report = {

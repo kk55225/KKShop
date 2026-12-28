@@ -162,6 +162,31 @@ try {
   await fit(360);
   await page.getByLabel("全选商品").uncheck();
   await expect(page.getByRole("button", { name: /提交订单/ })).toBeDisabled();
+  // Seller reprices the SKU in a different session. Require a fresh selection on return.
+  await btn("商城首页").click();
+  const choice = shop.goods.find(
+    (g) => g.spec === "米白" && g.name.includes("耳机"),
+  );
+  const changed = await fetch(base + "/api/goods", {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + admin,
+    },
+    body: JSON.stringify({
+      ...choice,
+      variants: [
+        { ...choice, cents: choice.cents + 100, original: choice.stock },
+      ],
+    }),
+  });
+  assert.equal(changed.status, 200);
+  await btn("购物袋").click();
+  await expect(page.locator(".cartUpdates")).toContainText("单价从");
+  await expect(
+    page.getByLabel("选择" + choice.name + choice.spec),
+  ).not.toBeChecked();
+  await fit(320);
   await fit(1392, 970);
   await page.evaluate((t) => (sessionStorage.token = t), admin);
   await page.goto(base + "/seller");

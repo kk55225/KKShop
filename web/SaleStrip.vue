@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { delivery } from "./pricing";
 import { computed, onUnmounted, ref } from "vue";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Timer, X } from "@lucide/vue";
-import { useStore, price, photo, type Row } from "./main";
+import { useStore, price, photo, type Row } from "./store";
 
 const props = defineProps<{
   pending: boolean;
@@ -34,7 +35,7 @@ const digits = computed(() =>
 const available = computed(() =>
   Math.min(sale.value.remaining, sale.value.stock),
 );
-const freight = computed(() => (sale.value.cents >= 9900 ? 0 : 800));
+const freight = computed(() => delivery(sale.value.cents));
 function open() {
   if (!s.user) return emit("login", sale.value.id);
   address.value = s.user.address || "";

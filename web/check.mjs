@@ -114,20 +114,23 @@ try {
   } else {
     for (const test of process.argv.includes("--evaluate")
       ? ["../scripts/evaluate-guide.mjs"]
-      : process.argv.includes("--guide-only")
-        ? ["guide-test.mjs"]
-        : process.argv.includes("--lab-only")
-          ? ["lab-test.mjs"]
-          : [
-              "../scripts/evaluate-guide.mjs",
-              "smoke.mjs",
-              "api-test.mjs",
-              "order-regression.mjs",
-              "sale-test.mjs",
-              "operations-test.mjs",
-              "lab-test.mjs",
-              "guide-test.mjs",
-            ]) {
+      : process.argv.includes("--layout")
+        ? ["layout-test.mjs"]
+        : process.argv.includes("--guide-only")
+          ? ["guide-test.mjs"]
+          : process.argv.includes("--lab-only")
+            ? ["lab-test.mjs"]
+            : [
+                "../scripts/evaluate-guide.mjs",
+                "layout-test.mjs",
+                "smoke.mjs",
+                "api-test.mjs",
+                "order-regression.mjs",
+                "sale-test.mjs",
+                "operations-test.mjs",
+                "lab-test.mjs",
+                "guide-test.mjs",
+              ]) {
       await new Promise((resolve, reject) => {
         const task = spawn(process.execPath, [test], {
           cwd,

@@ -2,7 +2,7 @@
 import { ref, watch, onMounted, onUnmounted } from "vue";
 import { ArrowLeft, ArrowRight, Search, RefreshCw } from "@lucide/vue";
 import Inbox from "./Inbox.vue";
-import { stamp, price, photo, status, api, say, useStore } from "./main";
+import { stamp, price, photo, status, api, say, useStore } from "./store";
 
 type Order = {
   id: string;
@@ -92,6 +92,16 @@ watch(q, () => {
   loading.value = true;
   clearTimeout(debounce);
   debounce = window.setTimeout(() => load(), 280);
+});
+const emit = defineEmits<{ state: [string] }>();
+watch(
+  () => props.initialState,
+  (state) => {
+    if (props.seller) filter.value = state || "";
+  },
+);
+watch(filter, (state) => {
+  if (props.seller) emit("state", state);
 });
 watch([filter, size], () => load());
 onMounted(() => load());

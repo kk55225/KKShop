@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { api, useStore, price, photo, say } from "./main";
+import { api, useStore, price, photo, say } from "./store";
 const s = useStore(),
   sid = ref(0),
   unit = ref<number>(),

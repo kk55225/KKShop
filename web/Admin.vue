@@ -1,19 +1,10 @@
 <script setup lang="ts">
-import {
-  ref,
-  computed,
-  watch,
-  nextTick,
-  onUnmounted,
-  defineAsyncComponent,
-} from "vue";
+import { ref, computed, defineAsyncComponent, watch } from "vue";
+import { Menu, LogOut, X } from "@lucide/vue";
+import { useSellerNavigation } from "./sellerNavigation";
 import { ElSwitch } from "element-plus";
 import "element-plus/es/components/switch/style/css";
 import "element-plus/theme-chalk/base.css";
-import * as charts from "echarts/core";
-import { BarChart } from "echarts/charts";
-import { GridComponent, TooltipComponent } from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
 import {
   stamp,
   api,
@@ -23,97 +14,52 @@ import {
   photo,
   type Row,
   type Item,
-} from "./main";
+} from "./store";
 import Orders from "./Orders.vue";
 import Operations from "./Operations.vue";
 import SaleEditor from "./SaleEditor.vue";
 const Restock = defineAsyncComponent(() => import("./Restock.vue"));
 const Lab = defineAsyncComponent(() => import("./Lab.vue"));
 const RuntimePanel = defineAsyncComponent(() => import("./RuntimePanel.vue"));
-charts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
+const Overview = defineAsyncComponent(() => import("./Overview.vue"));
 defineEmits(["logout"]);
-const s = useStore(),
-  panel = ref(
-    s.lab && s.user?.kind === "ADMIN" && location.pathname === "/lab"
-      ? "交易实验室"
-      : "经营概览",
-  ),
-  orderFilter = ref(""),
-  admin = computed(() => s.user?.kind === "ADMIN");
-function navigate(value: string) {
-  orderFilter.value = "";
-  panel.value = value;
-  if (value === "交易实验室") history.replaceState(null, "", "/lab");
-  else if (location.pathname === "/lab")
-    history.replaceState(null, "", "/seller");
-  window.scrollTo(0, 0);
-}
-const chart = ref<HTMLDivElement>(),
-  days = ref(7);
-let graph: charts.ECharts | undefined;
-const resize = () => graph?.resize();
-window.addEventListener("resize", resize);
-onUnmounted(() => {
-  window.removeEventListener("resize", resize);
-  graph?.dispose();
-});
-const sales = computed(() => s.manage.sales || []);
-const paid = (x: Row) => ["PAID", "SHIPPED", "DONE"].includes(x.state);
-const amount = (a: Row[]) =>
-  a.filter(paid).reduce((n, x) => n + Number(x.total), 0);
-const count = (a: Row[]) => a.reduce((n, x) => n + Number(x.orders_count), 0);
-const date = (n: number) => {
-  const d = new Date(s.manage.today + "T00:00:00Z");
-  d.setUTCDate(d.getUTCDate() - n);
-  return d.toISOString().slice(0, 10);
-};
-const today = computed(() => sales.value.filter((x: Row) => x.dt === date(0)));
-const measures = computed(() => [
-  ["今日成交", price(amount(today.value))],
-  ["今日下单", count(today.value)],
-  ["待发货", count(sales.value.filter((x: Row) => x.state === "PAID"))],
-  ["低库存规格", s.goods.filter((x) => x.stock <= 5).length],
-  ["累计成交", price(amount(sales.value))],
-  [
-    "累计退款率",
-    (
-      (100 * count(sales.value.filter((x: Row) => x.state === "REFUNDED"))) /
-      Math.max(1, count(sales.value))
-    ).toFixed(1) + "%",
-  ],
-]);
-watch(
-  [days, panel, sales],
-  async () => {
-    await nextTick();
-    if (!s.manage.today) return;
-    graph?.dispose();
-    graph = undefined;
-    if (!chart.value) return;
-    const d = Array.from({ length: days.value }, (_, i) =>
-      date(days.value - i - 1),
-    );
-    graph = charts.init(chart.value);
-    graph.setOption({
-      grid: { left: 50, right: 8, bottom: 35, top: 30 },
-      tooltip: { trigger: "axis" },
-      xAxis: { type: "category", data: d.map((x) => x.slice(5)) },
-      yAxis: { type: "value" },
-      series: [
-        {
-          name: "成交额（元）",
-          type: "bar",
-          barMaxWidth: 38,
-          itemStyle: { color: "#307860", borderRadius: [6, 6, 0, 0] },
-          data: d.map(
-            (y) => amount(sales.value.filter((r: Row) => r.dt === y)) / 100,
-          ),
-        },
-      ],
-    });
-  },
-  { immediate: true },
+const s = useStore();
+const admin = computed(() => s.user?.kind === "ADMIN");
+const { panel, groups, current, expanded, navigate, orderFilter, orderState } =
+  useSellerNavigation(admin.value, s.lab);
+const records = ref<Row[]>([]),
+  busy = ref(false),
+  failure = ref(""),
+  cursors = ref([0]),
+  more = ref<number | null>(null);
+let request = 0;
+const recordPanel = computed(() =>
+  ["members", "stock", "audit"].includes(current.value),
 );
+async function loadRecords(path = cursors.value) {
+  const run = ++request;
+  busy.value = true;
+  failure.value = "";
+  try {
+    const members = current.value === "members";
+    const result = await api(
+      members
+        ? "management/members?after=" + path.at(-1)
+        : "management/log/" + current.value,
+    );
+    if (request !== run) return;
+    records.value = members ? result.rows : result;
+    more.value = members ? result.next : null;
+    cursors.value = path;
+  } catch (e) {
+    if (request === run) failure.value = (e as Error).message;
+  } finally {
+    if (request === run) busy.value = false;
+  }
+}
+function refresh() {
+  return recordPanel.value ? loadRecords() : s.refresh();
+}
 const filter = ref("全部"),
   search = ref(""),
   edit = ref<Row>(),
@@ -161,7 +107,7 @@ async function apply(path: string, body: Row, method = "POST") {
   await api(path, body, method);
   edit.value = undefined;
   cat.value = { name: "", id: 0 };
-  await s.refresh();
+  await refresh();
   say("已更新");
 }
 function save() {
@@ -178,106 +124,93 @@ function save() {
     "PUT",
   );
 }
+watch(
+  current,
+  () => {
+    ++request;
+    edit.value = undefined;
+    records.value = [];
+    failure.value = "";
+    busy.value = false;
+    more.value = null;
+    cursors.value = [0];
+    if (recordPanel.value) loadRecords();
+  },
+  { immediate: true },
+);
 </script>
 <template>
   <div class="admin">
-    <aside>
+    <aside @keydown.esc="expanded = false">
       <div class="brand"><span>kk</span> KKSHOP</div>
       <small>卖家中心　/　{{ s.user?.nickname }}</small>
-      <nav>
-        <button
-          v-for="v in [
-            '经营概览',
-            ...(admin && s.lab ? ['交易实验室'] : []),
-            '商品管理',
-            '订单售后',
-            '库存流水',
-            '备货建议',
-            ...(admin
-              ? ['限时购', '营销与分类', '用户权限', '交易核对', '运行监测']
-              : []),
-            '操作记录',
-          ]"
-          :class="{ active: panel === v, labNav: v === '交易实验室' }"
-          @click="navigate(v)"
-        >
-          {{ v }}
-        </button>
+      <button
+        class="toggleNav"
+        aria-controls="seller-menu"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
+        <component :is="expanded ? X : Menu" :size="18" />{{
+          expanded ? "收起菜单" : "全部菜单"
+        }}
+      </button>
+      <nav id="seller-menu" :class="{ expanded }" aria-label="卖家中心">
+        <div v-for="g in groups" :key="g.group">
+          <div class="navLabel">{{ g.group }}</div>
+          <button
+            v-for="entry in g.items"
+            :key="entry.id"
+            :aria-current="current === entry.id ? 'page' : undefined"
+            :class="{
+              active: current === entry.id,
+              labNav: entry.id === 'lab',
+            }"
+            :aria-label="entry.label"
+            @click="navigate(entry.id)"
+          >
+            <component :is="entry.icon" :size="17" aria-hidden="true" />{{
+              entry.label
+            }}
+          </button>
+        </div>
       </nav>
-      <button @click="$emit('logout')">退出登录</button>
+      <button class="exitSeller" @click="$emit('logout')">
+        <LogOut :size="16" />退出登录
+      </button>
     </aside>
     <main>
-      <Lab v-if="panel === '交易实验室' && admin && s.lab" />
-      <Restock v-else-if="panel === '备货建议'" @edit="start" />
+      <Overview
+        v-if="current === 'overview'"
+        @navigate="navigate"
+        @edit="start"
+      />
+      <Lab v-else-if="panel === '交易实验室' && admin && s.lab" />
+      <Restock
+        v-else-if="panel === '备货建议'"
+        :low="orderFilter === 'low'"
+        @all="navigate('restock')"
+        @edit="start"
+      />
       <RuntimePanel v-else-if="panel === '运行监测' && admin" />
       <Operations v-else-if="panel === '交易核对' && admin" />
       <div v-else-if="panel !== '订单售后'" class="flex between">
         <h2>{{ panel }}</h2>
-        <button class="soft" @click="s.refresh">刷新数据</button>
+        <button class="soft" :disabled="busy" @click="refresh">刷新数据</button>
       </div>
-      <template v-if="panel === '经营概览'">
-        <div v-if="s.manage.today" class="metrics">
-          <div class="panel" v-for="m in measures">
-            <small>{{ m[0] }}</small>
-            <div class="flex between wrapline">
-              <h2>{{ m[1] }}</h2>
-              <button
-                class="soft"
-                v-if="m[0] === '待发货'"
-                @click="
-                  orderFilter = 'PAID';
-                  panel = '订单售后';
-                "
-              >
-                去发货 →
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="panel spaced">
-          <div class="flex between">
-            <h3>成交趋势</h3>
-            <select v-model="days">
-              <option :value="7">近 7 天</option>
-              <option :value="30">近 30 天</option>
-            </select>
-          </div>
-          <div style="height: 260px" ref="chart"></div>
-          <small
-            >按下单日汇总当前待发货、已发货及已完成订单，退款率为已退款笔数占全部订单的比例。</small
-          >
-        </div>
-        <div class="split spaced">
-          <div class="panel">
-            <h3>销量排行</h3>
-            <div class="flex line between" v-for="r in s.manage.rank">
-              {{ r.name }}<b>{{ r.units }} 件</b>
-            </div>
-          </div>
-          <div class="panel">
-            <div class="flex between wrapline">
-              <h3>库存预警</h3>
-              <button class="soft" @click="navigate('备货建议')">
-                查看备货建议 →
-              </button>
-            </div>
-            <small v-if="!s.goods.some((g) => g.stock <= 5)"
-              >暂无库存低于或等于 5 件的规格</small
-            >
-            <button
-              class="flex line between wide"
-              v-for="g in s.goods.filter((x) => x.stock <= 5)"
-              @click="start(g)"
-            >
-              {{ g.name }} · {{ g.spec }} <b>{{ g.stock }} 件</b>
-            </button>
-          </div>
-        </div>
-      </template>
+      <div v-if="recordPanel && failure" role="alert" class="empty">
+        {{ failure }} <button @click="refresh">重试</button>
+      </div>
+      <div v-else-if="recordPanel && busy" role="status" class="empty">
+        正在获取记录…
+      </div>
+      <div v-else-if="recordPanel && !records.length" class="empty">
+        暂无记录
+      </div>
       <Orders
         v-if="panel === '订单售后'"
         :seller="true"
         :initial-state="orderFilter"
+        @state="orderState"
       />
       <template v-if="panel === '商品管理'"
         ><div class="flex wrapline spaced">
@@ -362,8 +295,11 @@ function save() {
           </button>
         </form>
       </div>
-      <div class="panel spaced" v-if="panel === '用户权限'">
-        <div v-for="m in s.manage.members" class="flex line wrapline">
+      <div
+        class="panel spaced"
+        v-if="current === 'members' && !busy && !failure && records.length"
+      >
+        <div v-for="m in records" :key="m.id" class="flex line wrapline">
           <div class="grow">{{ m.nickname }} · {{ m.login }}</div>
           <template
             v-if="
@@ -382,15 +318,33 @@ function save() {
             </button></template
           ><small v-else>{{ m.kind }}</small>
         </div>
+        <div class="flex between spaced">
+          <button
+            class="soft"
+            :disabled="cursors.length === 1"
+            @click="loadRecords(cursors.slice(0, -1))"
+          >
+            上一页</button
+          ><span>第 {{ cursors.length }} 页</span
+          ><button
+            class="soft"
+            :disabled="more === null"
+            @click="more !== null && loadRecords([...cursors, more])"
+          >
+            下一页
+          </button>
+        </div>
       </div>
       <div
         class="panel spaced"
-        v-if="panel === '库存流水' || panel === '操作记录'"
+        v-if="
+          (current === 'stock' || current === 'audit') &&
+          !busy &&
+          !failure &&
+          records.length
+        "
       >
-        <p
-          v-for="x in panel === '库存流水' ? s.manage.stock : s.manage.audit"
-          class="line wrapline"
-        >
+        <p v-for="x in records" class="line wrapline">
           <small>{{ stamp(x.created) }}　#{{ x.actor }}</small
           >{{
             x.action_name ||
@@ -400,8 +354,19 @@ function save() {
         <small>按时间倒序显示近期记录</small>
       </div>
     </main>
-    <div class="mask" v-if="edit" @click.self="edit = undefined">
-      <form class="box stack" @submit.prevent="save">
+    <div
+      class="mask"
+      v-if="edit"
+      @keydown.esc="edit = undefined"
+      @click.self="edit = undefined"
+    >
+      <form
+        class="box stack"
+        role="dialog"
+        aria-label="商品资料"
+        aria-modal="true"
+        @submit.prevent="save"
+      >
         <div class="flex between">
           <h2>商品资料</h2>
           <button type="button" @click="edit = undefined">关闭</button>
@@ -437,7 +402,11 @@ function save() {
         <div
           class="flex"
           v-for="v in edit.variants"
-          :class="{ stockTarget: panel === '备货建议' && v.sid === edit.sid }"
+          :class="{
+            stockTarget:
+              (current === 'restock' || current === 'overview') &&
+              v.sid === edit.sid,
+          }"
         >
           <input required v-model="v.spec" placeholder="规格" /><input
             required

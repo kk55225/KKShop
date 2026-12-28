@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { Bell, X, ChevronRight } from "@lucide/vue";
-import { api, status, stamp } from "./main";
+import { api, status, stamp } from "./store";
 type Notice = {
   event_id: number;
   seen: boolean;

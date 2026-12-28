@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { Pause, Play, Activity, Cpu, Database } from "@lucide/vue";
-import { api, stamp } from "./main";
+import { api, stamp } from "./store";
 type Traffic = {
   requests: number;
   throttled: number;

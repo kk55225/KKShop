@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { delivery } from "./pricing";
 import { ArrowLeft, X } from "@lucide/vue";
-import { price, photo, useStore, type Item } from "./main";
-const props = defineProps<{ products: Item[]; budget: number | null }>();
+import { price, photo, useStore, type Item } from "./store";
+const props = defineProps<{
+  products: Item[];
+  budget: number | null;
+  cap: number | null;
+}>();
 const emit = defineEmits<{
   open: [Item];
   remove: [Item];
@@ -11,6 +16,10 @@ const emit = defineEmits<{
 }>();
 const s = useStore();
 const variants = (p: Item) => s.goods.filter((g) => g.id === p.id);
+const subtotal = computed(() =>
+  props.products.reduce((sum, p) => sum + p.cents, 0),
+);
+const full = computed(() => subtotal.value + delivery(subtotal.value));
 const cheapest = computed(() =>
   Math.min(...props.products.map((p) => p.cents)),
 );
@@ -27,6 +36,21 @@ const cheapest = computed(() =>
       <button class="soft" @click="emit('back')">
         <ArrowLeft :size="18" />继续挑选
       </button>
+    </div>
+    <div
+      v-if="cap !== null"
+      class="bundleTotal flex between wrapline"
+      role="status"
+    >
+      <div>
+        <b>每款一件 · 合计 {{ price(full) }}</b
+        ><small>含运费 {{ price(delivery(subtotal)) }}，未扣优惠</small>
+      </div>
+      <b v-if="products.some((p) => !p.stock)" class="warn">部分规格已售罄</b>
+      <b v-else-if="full > cap" class="warn"
+        >整套超出 {{ price(full - cap) }}</b
+      >
+      <b v-else>整套预算剩余 {{ price(cap - full) }}</b>
     </div>
     <div class="compareTable" :style="{ '--items': products.length }">
       <div class="label">商品</div>
@@ -95,6 +119,19 @@ const cheapest = computed(() =>
   </section>
 </template>
 <style scoped>
+.bundleTotal {
+  margin-top: 16px;
+  padding: 15px;
+  border-radius: 14px;
+  background: #e8f3ea;
+  color: #155443;
+}
+.bundleTotal small {
+  display: block;
+}
+.bundleTotal + .compareTable {
+  margin-top: 12px;
+}
 .comparison {
   max-width: 1020px;
   margin: 34px auto;

@@ -17,7 +17,7 @@ import {
   Boxes,
   X,
 } from "@lucide/vue";
-import { api, stamp } from "./main";
+import { api, stamp } from "./store";
 import {
   scenarios,
   strategies,

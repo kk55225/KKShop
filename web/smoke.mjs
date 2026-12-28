@@ -22,7 +22,9 @@ const shot = async (name) => {
 async function login(role) {
   await btn("登录").click();
   await btn(role).click();
-  await page.waitForURL(base + "/", { waitUntil: "load" });
+  await page.waitForURL(base + (role === "体验卖家" ? "/seller" : "/"), {
+    waitUntil: "load",
+  });
 }
 try {
   await page.goto(base);

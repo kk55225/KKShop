@@ -37,8 +37,9 @@ import {
   toast,
   type Row,
   type Item,
-} from "./main";
+} from "./store";
 import Orders from "./Orders.vue";
+import { delivery, freeShipping } from "./pricing";
 import SaleStrip from "./SaleStrip.vue";
 const Guide = defineAsyncComponent(() => import("./Guide.vue"));
 const Compare = defineAsyncComponent(() => import("./Compare.vue"));
@@ -128,7 +129,14 @@ function replaceChoice(before: number, after: number) {
 watch(compareIds, (ids) => {
   sessionStorage.kkcompare = JSON.stringify(ids);
 });
+const bundleCap = ref<number | null>(null);
+function compareBundle(products: Item[], cap: number) {
+  compareIds.value = products.map((p) => p.sid);
+  showCompare();
+  bundleCap.value = cap;
+}
 function showCompare() {
+  bundleCap.value = null;
   backPage.value = page.value;
   page.value = "compare";
   modal.value = "";
@@ -201,9 +209,7 @@ const lines = computed(() =>
 const subtotal = computed(() =>
   lines.value.reduce((a, i) => a + i.cents * prefs(i.sid).qty, 0),
 );
-const freight = computed(() =>
-  subtotal.value >= 9900 || !subtotal.value ? 0 : 800,
-);
+const freight = computed(() => delivery(subtotal.value));
 const offers = computed(() =>
   s.coupons.filter(
     (o) => s.owned.includes(o.id) && subtotal.value >= o.threshold_cents,
@@ -305,6 +311,64 @@ function auth() {
   modal.value = "login";
   return false;
 }
+const cartLoading = ref(false),
+  cartError = ref(""),
+  cartUpdates = ref<string[]>([]);
+async function refreshCart() {
+  if (cartLoading.value || pending.value || changing.value.size) return;
+  const snapshot = cart.value.map((p) => ({
+    sid: p.sid,
+    name: p.name + " · " + p.spec,
+    cents: p.cents,
+    qty: prefs(p.sid).qty,
+  }));
+  cartLoading.value = true;
+  cartError.value = "";
+  cartUpdates.value = [];
+  try {
+    await s.refresh();
+    if (page.value !== "cart") return;
+    for (const p of snapshot) {
+      const current = cart.value.find((g) => g.sid === p.sid);
+      if (!current) {
+        cartUpdates.value.push(p.name + " 已下架或已移出购物袋");
+        continue;
+      }
+      if (current.cents !== p.cents)
+        cartUpdates.value.push(
+          p.name +
+            " 单价从 " +
+            price(p.cents) +
+            " 变为 " +
+            price(current.cents),
+        );
+      if (p.qty !== prefs(p.sid).qty)
+        cartUpdates.value.push(
+          p.name + " 数量变为 " + prefs(p.sid).qty + " 件",
+        );
+    }
+    checked.value = cart.value
+      .filter(
+        (p) =>
+          p.stock >= prefs(p.sid).qty &&
+          snapshot.some(
+            (old) =>
+              old.sid === p.sid &&
+              old.cents === p.cents &&
+              old.qty === prefs(p.sid).qty,
+          ),
+      )
+      .map((p) => p.sid);
+    if (!snapshot.length)
+      checked.value = cart.value
+        .filter((p) => p.stock >= prefs(p.sid).qty)
+        .map((p) => p.sid);
+  } catch (e) {
+    cartError.value = (e as Error).message;
+  } finally {
+    cartLoading.value = false;
+  }
+}
 function go(p: string) {
   if (!["shop", "guide"].includes(p) && !s.user) {
     resumePage.value = p === "profile" ? "" : p;
@@ -317,9 +381,13 @@ function go(p: string) {
   window.scrollTo(0, 0);
   if (p === "profile") profile.value = { ...s.user };
   if (p === "cart") {
-    checked.value = cart.value.map((x) => x.sid);
     coupon.value = null;
     address.value = s.user?.address || "";
+    if (changing.value.size) {
+      cartError.value = "正在保存购物袋，请稍后重试";
+      return;
+    }
+    void refreshCart();
   }
 }
 async function open(item: Item) {
@@ -346,7 +414,11 @@ async function session(name?: string) {
   register.value = false;
   if (data.user.kind !== "BUYER") {
     location.href =
-      labRoute && data.user.kind === "ADMIN" && s.lab ? "/lab" : "/";
+      labRoute && data.user.kind === "ADMIN" && s.lab
+        ? "/lab"
+        : location.pathname === "/seller"
+          ? "/seller" + location.search
+          : "/seller";
     return;
   }
   const target = resumeItem.value,
@@ -403,6 +475,7 @@ async function add(p: Item) {
   say("已加入购物袋");
 }
 async function checkout() {
+  if (cartLoading.value || cartError.value) return;
   if (blocked.value || changing.value.size) return say("请检查商品数量与库存");
   if (!address.value.trim() || !lines.value.length)
     return say("请选择商品并填写收货信息");
@@ -533,6 +606,7 @@ onMounted(async () => {
           :selected="compareIds"
           @budget="guideBudget = $event"
           @toggle="choose"
+          @compare="compareBundle"
           @open="open"
           @login="auth"
           @shop="go('shop')"
@@ -541,6 +615,7 @@ onMounted(async () => {
         v-if="page === 'compare'"
         :products="compared"
         :budget="activeBudget"
+        :cap="bundleCap"
         @change="replaceChoice"
         @open="open"
         @remove="choose"
@@ -761,7 +836,18 @@ onMounted(async () => {
           <h2>购物袋 · {{ count }}</h2>
           <button class="soft" @click="go('shop')">继续选购</button>
         </div>
-        <div v-if="!cart.length" class="empty">
+        <div v-if="cartUpdates.length" class="cartUpdates" role="status">
+          <b>购物袋有变化，请重新确认</b>
+          <div v-for="msg in cartUpdates">{{ msg }}</div>
+        </div>
+        <div v-if="cartLoading" class="empty" role="status">
+          正在核对库存、价格和优惠…
+        </div>
+        <div v-else-if="cartError" class="empty" role="alert">
+          {{ cartError }}
+          <button class="soft" @click="refreshCart">重新核对</button>
+        </div>
+        <div v-else-if="!cart.length" class="empty">
           购物袋还是空的 <button @click="go('shop')">去逛逛</button>
         </div>
         <div class="split" v-else>
@@ -818,20 +904,24 @@ onMounted(async () => {
               </button>
             </div>
           </div>
-          <div class="panel stack">
+          <div class="panel stack cartTotals">
             <h3>确认结算</h3>
             <div class="shipping" v-if="subtotal">
               <div class="flex between wrapline">
                 <b>{{
                   freight
-                    ? "再选 " + price(9900 - subtotal) + " 免运费"
+                    ? "再选 " + price(freeShipping - subtotal) + " 免运费"
                     : "已享受免运费"
                 }}</b><small>满 ¥99 免运费</small>
               </div>
-              <progress :value="Math.min(subtotal, 9900)" max="9900"></progress>
+              <progress
+                :value="Math.min(subtotal, freeShipping)"
+                :max="freeShipping"
+              ></progress>
             </div>
             <textarea
               v-model="address"
+              aria-label="收货信息"
               placeholder="收件人、联系方式、地址（请用虚构信息）"
               maxlength="255"
             ></textarea
@@ -849,10 +939,21 @@ onMounted(async () => {
               <CheckCheck :size="16" />使用最优券 · 立省
               {{ price(bestCoupon.discount - discount) }}
             </button>
-            <p aria-live="polite">
-              商品 {{ price(subtotal) }}　运费 {{ price(freight) }}　优惠
-              {{ price(discount) }}
-            </p>
+            <div class="breakdown" aria-live="polite">
+              <div>
+                商品小计 <span>{{ price(subtotal) }}</span>
+              </div>
+              <div>
+                运费 <span>{{ price(freight) }}</span>
+              </div>
+              <div v-if="discount">
+                优惠券 <span>−{{ price(discount) }}</span>
+              </div>
+              <div>
+                应付合计
+                <strong>{{ price(subtotal + freight - discount) }}</strong>
+              </div>
+            </div>
             <button
               class="primary"
               :disabled="pending || !lines.length || blocked || !!changing.size"
