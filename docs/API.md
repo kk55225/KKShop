@@ -34,7 +34,10 @@
 | POST /lab/runs/{id}/cancel | 创建者 | 请求停止，轮询快照确认最终状态 |
 | GET /operations/report | 管理员 | 只读核对，返回 checks、delivery、cache、transport、checkedAt 和记录数 |
 | POST /operations/notices/{id}/retry | 管理员 | 按历史事件编号补发已发布满 60 秒且未送达的通知，不改变订单状态。重复或不符合条件返回 409 |
-| GET /management | 卖家 | 销量、统计、流水与审计。仅管理员返回会员列表 |
+| GET /operations/overview | 卖家 | 近 60 个自然日的趋势、累计指标、待处理数、销量排行。金额为分，不返回会员和日志 |
+| GET /management/log/{section} | 卖家 | stock 为最近 200 条库存流水，audit 为最近 100 条操作记录。其他值返回 400 |
+| GET /management/members?after=0 | 管理员 | 会员按 ID 升序，每页至多 50 人，将 next 原样传入 after，next 为空表示结束 |
+| GET /management | 卖家 | 兼容旧客户端，返回销量、统计、流水与审计。仅管理员返回会员列表 |
 | PUT /goods | 卖家 | id、version、name、detail、cid、art、visible、featured、variants。新建商品 id 和 version 填 0 |
 | POST /offers | 管理员 | name、threshold、discount、count、days |
 | POST /categories | 管理员 | id、name，新增时 id 填 0 |

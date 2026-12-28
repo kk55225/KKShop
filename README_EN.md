@@ -4,9 +4,17 @@
 
 A Chinese-language storefront and seller console for studying transactional commerce. Explore the same order from both sides, from a coupon and a stock reservation through shipment, review and refund. The catalog includes 36 fictional products, 72 variants and 108 locally generated illustrations.
 
-## v1.6.1 · Shopping assistant
+## v1.7.0 · Seller workspace and bundle planning
 
-Try the [shopping assistant](http://127.0.0.1:4196/?view=guide) in the Windows package or [use the default JAR port](http://127.0.0.1:4180/?view=guide). Pick the first example, compare up to three products and switch a variant to see how the price fits the original budget. Signing in from a product preserves the variant and quantity.
+The [seller dashboard](http://127.0.0.1:4197/seller) links open shipments, refund requests and stock alerts to filtered views. Switch between 7 and 30 days or expand the daily table. Member pages and audit logs load only when opened. [Design review in Chinese](docs/review-1.7.md).
+
+![Seller overview](docs/seller.png)
+
+In the guide, expand 帮我配一套 to compare two or three products under a total budget including standard shipping. The cart fetches current prices on entry and leaves changed lines unchecked.
+
+## Shopping assistant
+
+Try the [shopping assistant](http://127.0.0.1:4197/?view=guide) in the Windows package or [use the default JAR port](http://127.0.0.1:4180/?view=guide). Pick the first example, compare up to three products and switch a variant to see how the price fits the original budget. Signing in from a product preserves the variant and quantity.
 
 ![Shopping by budget and use case](docs/guide.png)
 
@@ -18,7 +26,7 @@ The default local Chinese classifier uses character n-grams and TF-IDF. An optio
 
 ![Replaying sale 53 of 80](docs/lab.png)
 
-Open [the lab](http://127.0.0.1:4196/lab) in the Windows demo or use [the JAR's default port](http://127.0.0.1:4180/lab). Choose 体验卖家 → 响应丢失 → 开始实验. The bundled [sample](docs/lab-sample.json) covers 240 buyers per strategy, 80 sales and 80 successful retries per group. Run `node scripts/check-lab.mjs docs/lab-sample.json` from the source root to verify the replay offline.
+Open [the lab](http://127.0.0.1:4197/lab) in the Windows demo or use [the JAR's default port](http://127.0.0.1:4180/lab). Choose 体验卖家 → 响应丢失 → 开始实验. The bundled [sample](docs/lab-sample.json) covers 240 buyers per strategy, 80 sales and 80 successful retries per group. Run `node scripts/check-lab.mjs docs/lab-sample.json` from the source root to verify the replay offline.
 
 [Lab guide](docs/trade-lab.md) · [60-second API metrics](docs/runtime.png) · [Version history](docs/versions.md)
 
@@ -32,7 +40,7 @@ The shop supports [limited-time offers](docs/sales.png), [mobile checkout](docs/
 
 ## Run locally
 
-For the Windows demo, install Java 21, extract the release ZIP and double-click `KKShop-start.cmd`. Open [the storefront](http://127.0.0.1:4196/) or [Swagger UI](http://127.0.0.1:4196/api-docs.html). The launcher uses port 4196. Running the JAR directly uses port 4180.
+For the Windows demo, install Java 21, extract the release ZIP and double-click `KKShop-start.cmd`. Open [the storefront](http://127.0.0.1:4197/) or [Swagger UI](http://127.0.0.1:4197/api-docs.html). The launcher uses port 4197. Running the JAR directly uses port 4180.
 
 To build from source, use JDK 21, Maven 3.9 and Node.js 22.12 or later. Run from the repository root.
 
@@ -45,11 +53,11 @@ java -jar target/kkshop.jar
 
 Open the [store](http://127.0.0.1:4180/), choose 登录 and 体验买家. Open the [seller console](http://127.0.0.1:4180/seller) in a separate browser session and choose 体验卖家. The green headphones cost CNY 459. Claim and apply the starter voucher to pay CNY 439 with free shipping.
 
-The default H2 database resets on exit. For local persistence use `docker compose up -d --build` with Docker Compose v2 and a free port 4180. Flyway supports fresh installations and upgrades from RC1, RC2, 1.0.0, 1.2.0, 1.5.0 and 1.6.0. Back up existing data and rehearse upgrades on a copy. Unrelated legacy schemas are unsupported.
+The default H2 database resets on exit. For local persistence use `docker compose up -d --build` with Docker Compose v2 and a free port 4180. Flyway supports fresh installations and upgrades from RC1, RC2, 1.0.0, 1.2.0, 1.5.0, 1.6.0 and 1.6.1. Back up existing data and rehearse upgrades on a copy. Unrelated legacy schemas are unsupported.
 
 **Keep the demo on loopback.** Demo access includes an administrator session. All payments, tracking and refunds are simulated. Use fictional data only.
 
-![Seller dashboard](docs/seller.png)
+![Bundle estimate including delivery](docs/bundle.png)
 
 ## Order reliability
 

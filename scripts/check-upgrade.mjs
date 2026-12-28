@@ -1,4 +1,4 @@
-// Only pass a trusted, locally built RC1, RC2, 1.0.0, 1.2.0, 1.5.0 or 1.6.0 JAR. Both versions share a fresh file in target/.
+// Only pass a trusted, locally built RC1, RC2, 1.0.0, 1.2.0, 1.5.0, 1.6.0 or 1.6.1 JAR. Both versions share a fresh file in target/.
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -26,9 +26,15 @@ const previous = readFileSync(join(cwd, "META-INF/MANIFEST.MF"), "utf8").match(
   /^Implementation-Version: (\S+)/m,
 )?.[1];
 assert(
-  ["1.0.0-RC1", "1.0.0-RC2", "1.0.0", "1.2.0", "1.5.0", "1.6.0"].includes(
-    previous,
-  ),
+  [
+    "1.0.0-RC1",
+    "1.0.0-RC2",
+    "1.0.0",
+    "1.2.0",
+    "1.5.0",
+    "1.6.0",
+    "1.6.1",
+  ].includes(previous),
   "Unsupported previous JAR",
 );
 const key = randomUUID();
@@ -115,7 +121,7 @@ await run(process.argv[2], true, async (state) => {
 });
 const next = "target/kkshop.jar";
 await run(next, true, async (state) => {
-  assert.equal(state.version, "1.6.1");
+  assert.equal(state.version, "1.7.0");
   assert.equal(state.lab, true);
   assert.equal((await call("orders", cart)).id, order);
   assert.equal(await stock(), initial - 1);

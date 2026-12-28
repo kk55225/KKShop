@@ -2,7 +2,7 @@
 
 [回到项目](../README.md) · [订单查询修复记录](order-reliability.md) · [配置、数据模型与测试](engineering.md)
 
-目标是让开发者能在一台电脑上启动买家与卖家界面，逐笔追踪库存、金额和订单状态，并用自动化测试重现边界问题。1.6.1 在一个 Spring Boot 进程内分离订单读写职责，库存、名额和订单共用同一个事务数据库。架构图中虚线表示可选连接。
+目标是让开发者能在一台电脑上启动买家与卖家界面，逐笔追踪库存、金额和订单状态，并用自动化测试重现边界问题。1.7.0 在一个 Spring Boot 进程内分离订单读写职责，库存、名额和订单共用同一个事务数据库。架构图中虚线表示可选连接。
 
 ```mermaid
 flowchart TD
@@ -11,9 +11,9 @@ flowchart TD
   C --> D["写入 · Orders"]
   C --> E["读取 · OrderQuery"]
   C --> F["目录与管理 · Catalog"]
-  F --> G["每日聚合 · SalesReport"]
+  C --> G["经营概览、会员与日志 · SellerReports"]
   C --> U["导购 · 品类、预算和库存筛选"]
-  U -. "已配置且买家勾选" .-> M["千问 / 本机 Ollama 仅分类"]
+  U -. "已配置且买家勾选" .-> AI["千问 / 本机 Ollama 仅分类"]
   U --> H
   C --> R["卖家备货 · 近两周有效成交"]
   R --> H
@@ -27,8 +27,8 @@ flowchart TD
   G --> H
   F --> H
   F -. "分类缓存" .-> I[("Redis")]
-  D --> L["活动名额 · FlashSales"]
-  L --> H
+  D --> SALE["活动名额 · FlashSales"]
+  SALE --> H
   H --> J["OrderRelay 读取待投递事件"]
   J --> M["OrderInbox 写入通知"]
   J -. "可选，代理确认" .-> K["RabbitMQ"]
@@ -36,11 +36,19 @@ flowchart TD
   M --> H
 ```
 
+## 页面与数据边界
+
+- [应用入口](../web/main.ts) 负责启动 Vue 和 Pinia。[店铺状态](../web/store.ts) 负责目录、身份和购物袋，[请求封装](../web/api.ts) 负责 HTTP。业务组件不再反向导入启动入口。
+- [卖家导航](../web/sellerNavigation.ts) 只接受当前角色有权访问的栏目和已知状态。重新加载、前进和后退可以恢复栏目。URL 不包含买家地址、订单检索词、导购原文或登录令牌。服务器独立检查每个请求的角色。
+- [经营概览](../web/Overview.vue) 单独加载趋势图。后端 [SellerReports](../src/main/java/shop/SellerReports.java) 在同一个只读可重复读事务中读取累计值、近 60 日分组与销量排行。目录库存来自另一请求。两个请求之间若存在成交，库存与汇总可能存在短暂差异。
+- [搭配试算](../web/pricing.ts) 与购物袋、限时购共用运费函数。普通订单仍在 [Orders](../src/main/java/shop/Orders.java) 中独立校验。导购、试算和报表不能写订单。
+- 旧接口 `GET /api/management` 保留兼容。新版网页按需请求概览、日志与会员分页。趋势返回量有界，累计成交仍需扫描历史订单。更大规模需先实测查询计划，再评估日汇总表。
+
 ## 当前决策
 
 | 层 | 选型与边界 | 选择理由 |
 | --- | --- | --- |
-| 交互 | Vue 3、TypeScript、Pinia、Vite、Element Plus、ECharts | 买卖两端共用订单页。用户与目录放全局状态，订单游标和筛选只在当前页面保存 |
+| 交互 | Vue 3、TypeScript、Pinia、Vite、Element Plus、ECharts | 买卖两端共用订单页。用户与目录放全局状态，卖家栏目与订单状态进 URL，搜索文本和游标仅留在当前页面 |
 | 服务 | Java 21、Spring Boot 4、Spring MVC、JdbcTemplate | 显式 SQL 便于检查锁顺序和索引。模块可在一个 JVM 中调试，暂不拆服务 |
 | 身份 | Spring Security 过滤链、BCrypt、服务端保存票据摘要 | 受保护端点在入口调用 Accounts.require。卖家标志只选择查询视角，买家身份由会话决定 |
 | 写入 | Orders 事务、买家与规格行锁、条件扣减、请求唯一约束 | 订单、库存、活动名额、券、历史同一事务提交。优先保证可核对的业务结果 |
@@ -79,7 +87,7 @@ flowchart TD
 - [限时购与消息恢复](operations.md) 记录活动、商品和订单的事务边界，区分发布确认和通知落库。
 - [HTTP 并发验收](http-load.md) 包含竞争活动、请求重试、取消、对账和两个读取接口的延迟分布。
 - [分页实测](benchmark.md) 包含 5 万笔订单的索引执行计划和可复测脚本。
-- [跨版本检查](../scripts/check-upgrade.mjs) 从 RC1、RC2、1.0.0、1.2.0、1.5.0、1.6.0 保留订单、库存和请求编号，再验证关闭演示模式时旧会话失效。
+- [跨版本检查](../scripts/check-upgrade.mjs) 从 RC1、RC2、1.0.0、1.2.0、1.5.0、1.6.0、1.6.1 保留订单、库存和请求编号，再验证关闭演示模式时旧会话失效。
 
 ## 下一步
 
