@@ -18,6 +18,7 @@ import {
   type Item,
 } from "./main";
 import Orders from "./Orders.vue";
+import Operations from "./Operations.vue";
 import SaleEditor from "./SaleEditor.vue";
 charts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 defineEmits(["logout"]);
@@ -161,14 +162,14 @@ function save() {
     <aside>
       <div class="brand"><span>kk</span> KKSHOP</div>
       <small>卖家中心　/　{{ s.user?.nickname }}</small>
-      <nav>
+      <nav :class="{ adminNav: admin }">
         <button
           v-for="v in [
             '经营概览',
             '商品管理',
             '订单售后',
             '库存流水',
-            ...(admin ? ['限时购', '营销与分类', '用户权限'] : []),
+            ...(admin ? ['限时购', '营销与分类', '用户权限', '交易核对'] : []),
             '操作记录',
           ]"
           :class="{ active: panel === v }"
@@ -183,7 +184,8 @@ function save() {
       <button @click="$emit('logout')">退出登录</button>
     </aside>
     <main>
-      <div v-if="panel !== '订单售后'" class="flex between">
+      <Operations v-if="panel === '交易核对' && admin" />
+      <div v-else-if="panel !== '订单售后'" class="flex between">
         <h2>{{ panel }}</h2>
         <button class="soft" @click="s.refresh">刷新数据</button>
       </div>

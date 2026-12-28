@@ -5,6 +5,8 @@ import static shop.Problem.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.Semaphore;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,7 +16,11 @@ class Transactions {
   final Orders o;
   final Accounts a;
 
-  Transactions(Orders o, Accounts a) {
+  private final Semaphore permits;
+
+  Transactions(Orders o, Accounts a, @Value("${shop.checkout-capacity}") int capacity) {
+    if (capacity < 1) throw new IllegalArgumentException("CHECKOUT_CAPACITY must be positive");
+    permits = new Semaphore(capacity);
     this.o = o;
     this.a = a;
   }
@@ -39,7 +45,13 @@ class Transactions {
       HttpServletRequest r,
       @RequestHeader("Idempotency-Key") String key,
       @RequestBody Orders.Checkout c) {
-    return Map.of("id", o.create(a.require(r, "BUYER"), c, key));
+    long uid = a.require(r, "BUYER");
+    if (!permits.tryAcquire()) throw new Problem(429, "当前结算繁忙，请稍后使用原请求重试");
+    try {
+      return Map.of("id", o.create(uid, c, key));
+    } finally {
+      permits.release();
+    }
   }
 
   record Change(String note) {}

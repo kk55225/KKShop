@@ -716,6 +716,9 @@ footer.wrap {
     gap: 4px;
     margin: 0;
   }
+  .admin aside nav.adminNav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .admin aside nav button {
     width: 100%;
     text-align: center;

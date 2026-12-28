@@ -37,7 +37,10 @@ class OrderRelay {
               "select id from history where published=false order by id limit 100", Long.class)) {
         if (broker) send(id);
         else inbox.deliver(id);
-        db.update("update history set published=true where id=? and published=false", id);
+        db.update(
+            "update history set published=true,published_at=current_timestamp where id=? and"
+                + " published=false",
+            id);
       }
     } catch (InterruptedException ex) {
       Thread.currentThread().interrupt();

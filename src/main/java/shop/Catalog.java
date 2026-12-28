@@ -168,6 +168,7 @@ class Catalog {
       String spec = field(v.spec, 32);
       int sid = v.sid;
       if (sid == 0) {
+        check(v.original == 0, "新规格原库存必须为零");
         db.update(
             "insert into sku(pid,spec,cents,stock) values(?,?,?,?)", pid, spec, v.cents, v.stock);
         sid =
