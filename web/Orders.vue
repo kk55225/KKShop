@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from "vue";
-import { ArrowLeft, ArrowRight, Search, RefreshCw } from "lucide-vue-next";
+import { ArrowLeft, ArrowRight, Search, RefreshCw } from "@lucide/vue";
 import Inbox from "./Inbox.vue";
 import { stamp, price, photo, status, api, say, useStore } from "./main";
 

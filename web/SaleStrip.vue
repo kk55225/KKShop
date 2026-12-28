@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
-import {
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Timer,
-  X,
-} from "lucide-vue-next";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Timer, X } from "@lucide/vue";
 import { useStore, price, photo, type Row } from "./main";
 
 const props = defineProps<{

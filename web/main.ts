@@ -96,6 +96,7 @@ export const useStore = defineStore("app", () => {
     claimed = ref<number[]>([]),
     owned = ref<number[]>([]),
     manage = ref<Row>({}),
+    lab = ref(false),
     demo = ref(false),
     loading = ref(true);
   async function refresh() {
@@ -118,7 +119,9 @@ export const useStore = defineStore("app", () => {
   }
   async function init() {
     try {
-      demo.value = (await api("status")).demo;
+      const status = await api("status");
+      demo.value = status.demo;
+      lab.value = status.lab;
       if (sessionStorage.token) user.value = await api("me");
       await refresh();
     } catch (e) {
@@ -139,6 +142,7 @@ export const useStore = defineStore("app", () => {
     claimed,
     manage,
     demo,
+    lab,
     loading,
     refresh,
     init,

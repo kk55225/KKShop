@@ -11,7 +11,7 @@ import {
   ArrowUpRight,
   ScanLine,
   X,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import { api, say, status } from "./main";
 
 type Delay = { id: number; oid: string; state: string; sent: string };
@@ -119,16 +119,13 @@ onMounted(run);
         </div>
         <div class="figures">
           <div>
-            <b>{{ report.orders }}</b
-            >订单
+            <b>{{ report.orders }}</b>订单
           </div>
           <div>
-            <b>{{ report.skus }}</b
-            >规格
+            <b>{{ report.skus }}</b>规格
           </div>
           <div>
-            <b>{{ report.campaigns }}</b
-            >限时购活动
+            <b>{{ report.campaigns }}</b>限时购活动
           </div>
         </div>
       </section>
@@ -164,20 +161,16 @@ onMounted(run);
             </div>
             <div class="figures notices">
               <div>
-                <b>{{ report.delivery.received }}</b
-                >已送达
+                <b>{{ report.delivery.received }}</b>已送达
               </div>
               <div>
-                <b>{{ report.delivery.pending }}</b
-                >待发布
+                <b>{{ report.delivery.pending }}</b>待发布
               </div>
               <div>
-                <b>{{ report.delivery.inFlight }}</b
-                >传输中
+                <b>{{ report.delivery.inFlight }}</b>传输中
               </div>
               <div :class="{ warning: report.delivery.overdue }">
-                <b>{{ report.delivery.overdue }}</b
-                >超时
+                <b>{{ report.delivery.overdue }}</b>超时
               </div>
             </div>
             <div class="fine flex" v-if="!report.delivery.overdue">

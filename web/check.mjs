@@ -34,6 +34,7 @@ const server = spawn(
     "--shop.redis=false",
     "--shop.rabbit=false",
     "--shop.timeout=30",
+    "--shop.lab=true",
     "--shop.checkout-capacity=12",
   ],
   {
@@ -85,6 +86,7 @@ try {
       false,
     );
     assert.equal((await login("demo", "seller")).status, 403);
+    assert.equal((await (await fetch(base + "/api/status")).json()).lab, false);
     assert.equal((await login("register", "admin", password)).status, 409);
     assert.equal((await login("login", "admin", randomUUID())).status, 401);
     const session = await login("login", "admin", password);
@@ -95,19 +97,30 @@ try {
       headers: { Authorization: "Bearer " + token },
     });
     const data = await admin.json();
+    assert.equal(
+      (
+        await fetch(base + "/api/lab/runs", {
+          headers: { Authorization: "Bearer " + token },
+        })
+      ).status,
+      403,
+    );
     assert.equal(data.members.length, 1);
     assert.equal(data.sales.length, 0);
     console.log(
       "PASS demo disabled, protected admin bootstrap and empty order history",
     );
   } else {
-    for (const test of [
-      "smoke.mjs",
-      "api-test.mjs",
-      "order-regression.mjs",
-      "sale-test.mjs",
-      "operations-test.mjs",
-    ]) {
+    for (const test of process.argv.includes("--lab-only")
+      ? ["lab-test.mjs"]
+      : [
+          "smoke.mjs",
+          "api-test.mjs",
+          "order-regression.mjs",
+          "sale-test.mjs",
+          "operations-test.mjs",
+          "lab-test.mjs",
+        ]) {
       await new Promise((resolve, reject) => {
         const task = spawn(process.execPath, [test], {
           cwd,

@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onUnmounted } from "vue";
+import {
+  ref,
+  computed,
+  watch,
+  nextTick,
+  onUnmounted,
+  defineAsyncComponent,
+} from "vue";
 import { ElSwitch } from "element-plus";
 import "element-plus/es/components/switch/style/css";
 import "element-plus/theme-chalk/base.css";
@@ -20,12 +27,26 @@ import {
 import Orders from "./Orders.vue";
 import Operations from "./Operations.vue";
 import SaleEditor from "./SaleEditor.vue";
+const Lab = defineAsyncComponent(() => import("./Lab.vue"));
+const RuntimePanel = defineAsyncComponent(() => import("./RuntimePanel.vue"));
 charts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 defineEmits(["logout"]);
 const s = useStore(),
-  panel = ref("经营概览"),
+  panel = ref(
+    s.lab && s.user?.kind === "ADMIN" && location.pathname === "/lab"
+      ? "交易实验室"
+      : "经营概览",
+  ),
   orderFilter = ref(""),
   admin = computed(() => s.user?.kind === "ADMIN");
+function navigate(value: string) {
+  orderFilter.value = "";
+  panel.value = value;
+  if (value === "交易实验室") history.replaceState(null, "", "/lab");
+  else if (location.pathname === "/lab")
+    history.replaceState(null, "", "/seller");
+  window.scrollTo(0, 0);
+}
 const chart = ref<HTMLDivElement>(),
   days = ref(7);
 let graph: charts.ECharts | undefined;
@@ -162,21 +183,21 @@ function save() {
     <aside>
       <div class="brand"><span>kk</span> KKSHOP</div>
       <small>卖家中心　/　{{ s.user?.nickname }}</small>
-      <nav :class="{ adminNav: admin }">
+      <nav>
         <button
           v-for="v in [
             '经营概览',
+            ...(admin && s.lab ? ['交易实验室'] : []),
             '商品管理',
             '订单售后',
             '库存流水',
-            ...(admin ? ['限时购', '营销与分类', '用户权限', '交易核对'] : []),
+            ...(admin
+              ? ['限时购', '营销与分类', '用户权限', '交易核对', '运行监测']
+              : []),
             '操作记录',
           ]"
-          :class="{ active: panel === v }"
-          @click="
-            orderFilter = '';
-            panel = v;
-          "
+          :class="{ active: panel === v, labNav: v === '交易实验室' }"
+          @click="navigate(v)"
         >
           {{ v }}
         </button>
@@ -184,7 +205,9 @@ function save() {
       <button @click="$emit('logout')">退出登录</button>
     </aside>
     <main>
-      <Operations v-if="panel === '交易核对' && admin" />
+      <Lab v-if="panel === '交易实验室' && admin && s.lab" />
+      <RuntimePanel v-else-if="panel === '运行监测' && admin" />
+      <Operations v-else-if="panel === '交易核对' && admin" />
       <div v-else-if="panel !== '订单售后'" class="flex between">
         <h2>{{ panel }}</h2>
         <button class="soft" @click="s.refresh">刷新数据</button>

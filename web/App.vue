@@ -16,7 +16,7 @@ import {
   Package,
   ShoppingCart,
   SlidersHorizontal,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import {
   useStore,
   api,
@@ -30,6 +30,7 @@ import {
 import Orders from "./Orders.vue";
 import SaleStrip from "./SaleStrip.vue";
 const Admin = defineAsyncComponent(() => import("./Admin.vue"));
+const labRoute = location.pathname === "/lab";
 const s = useStore(),
   page = ref("shop"),
   modal = ref(""),
@@ -174,7 +175,10 @@ async function session(name?: string) {
     name ? { login: name } : login.value,
   );
   sessionStorage.token = data.token;
-  location.href = "/";
+  location.href =
+    location.pathname === "/lab" && data.user.kind === "ADMIN" && s.lab
+      ? "/lab"
+      : "/";
 }
 async function logout() {
   await api("logout", {});
@@ -259,6 +263,11 @@ function turn(n: number) {
 onMounted(async () => {
   await s.init();
   if (location.pathname === "/seller" && !seller.value) modal.value = "login";
+  if (location.pathname === "/lab") {
+    if (!s.lab) say("当前实例未启用交易实验室");
+    else if (!s.user) modal.value = "login";
+    else if (s.user.kind !== "ADMIN") say("请使用体验卖家进入交易实验室");
+  }
 });
 </script>
 <template>
@@ -566,6 +575,9 @@ onMounted(async () => {
           @submit.prevent="session()"
         >
           <h2>{{ register ? "注册买家账号" : "欢迎回来" }}</h2>
+          <p v-if="s.lab && labRoute && !register">
+            请选择「体验卖家」进入交易实验室。实验数据独立于商城。
+          </p>
           <div v-if="s.demo" class="stack">
             <small>演示账号共享数据，请使用虚构信息</small>
             <div class="flex">

@@ -583,6 +583,25 @@ footer.wrap {
   background: #ffffff20;
   color: white;
 }
+.admin aside button.labNav {
+  color: #ccf6b7;
+  font-weight: 650;
+}
+.admin aside button.labNav::after {
+  content: "LAB";
+  font: 700 10px/1.2 system-ui;
+  letter-spacing: 0.6px;
+  border-radius: 5px;
+  padding: 3px 5px;
+  margin-left: 10px;
+  background: #dcffbe22;
+  color: #d5ffc5;
+}
+@media (max-width: 800px) {
+  .admin aside button.labNav::after {
+    display: none;
+  }
+}
 .admin main {
   padding: 32px;
   max-width: 1500px;
@@ -715,9 +734,6 @@ footer.wrap {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     margin: 0;
-  }
-  .admin aside nav.adminNav {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .admin aside nav button {
     width: 100%;
