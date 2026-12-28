@@ -15,6 +15,7 @@ import {
   type Row,
   type Item,
 } from "./store";
+import { ApiError } from "./api";
 import Orders from "./Orders.vue";
 import Operations from "./Operations.vue";
 import SaleEditor from "./SaleEditor.vue";
@@ -71,18 +72,63 @@ const offer = ref({
   count: 100,
   days: 30,
 });
-const table = computed(() =>
-  s.goods.filter(
-    (p, i, a) =>
-      a.findIndex((g) => g.id === p.id) === i &&
-      p.name.includes(search.value) &&
-      (filter.value === "全部" ||
-        (filter.value === "低库存"
-          ? a.some((x) => x.id === p.id && x.stock <= 5)
-          : p.visible === (filter.value === "上架"))),
-  ),
+const groupsByProduct = computed(() => {
+  const index = new Map<number, Item[]>();
+  for (const item of s.goods) {
+    const variants = index.get(item.id);
+    if (variants) variants.push(item);
+    else index.set(item.id, [item]);
+  }
+  return index;
+});
+const table = computed(() => {
+  const term = search.value.trim().toLowerCase();
+  return Array.from(groupsByProduct.value.values()).flatMap((variants) => {
+    const item = variants[0];
+    if (
+      !variants.some((v) =>
+        (v.name + " " + v.spec + " #" + v.sid).toLowerCase().includes(term),
+      )
+    )
+      return [];
+    const low = variants.filter((v) => v.stock <= 5);
+    if (filter.value === "低库存" && (!item.visible || !low.length)) return [];
+    if (
+      (filter.value === "上架" && !item.visible) ||
+      (filter.value === "下架" && item.visible)
+    )
+      return [];
+    const prices = variants.map((v) => v.cents);
+    const min = Math.min(...prices),
+      max = Math.max(...prices);
+    return [
+      {
+        item,
+        low,
+        range: min === max ? price(min) : price(min) + " – " + price(max),
+        count: variants.length,
+        units: variants.reduce((n, v) => n + v.stock, 0),
+      },
+    ];
+  });
+});
+const saving = ref(false),
+  saveError = ref("");
+const conflict = ref<Item[]>([]);
+const saveNotice = ref<HTMLElement>();
+watch(
+  saving,
+  (active) => {
+    if (!active && saveError.value && saveNotice.value) {
+      saveNotice.value.focus({ preventScroll: true });
+      saveNotice.value.scrollIntoView({ block: "center" });
+    }
+  },
+  { flush: "post" },
 );
 function start(p?: Item) {
+  saveError.value = "";
+  conflict.value = [];
   edit.value = p
     ? {
         ...p,
@@ -110,19 +156,54 @@ async function apply(path: string, body: Row, method = "POST") {
   await refresh();
   say("已更新");
 }
-function save() {
-  const e = edit.value!;
-  return apply(
-    "goods",
-    {
-      ...e,
-      variants: e.variants.map((v: Row) => ({
-        ...v,
-        cents: Math.round(v.unit * 100),
-      })),
-    },
-    "PUT",
-  );
+async function save() {
+  if (saving.value || conflict.value.length) return;
+  const draft = edit.value!;
+  saving.value = true;
+  saveError.value = "";
+  try {
+    await api(
+      "goods",
+      {
+        ...draft,
+        variants: draft.variants.map((v: Row) => ({
+          ...v,
+          cents: Math.round(v.unit * 100),
+        })),
+      },
+      "PUT",
+    );
+    if (edit.value === draft) edit.value = undefined;
+    say("已更新");
+    await s.refresh().catch(() => say("已保存，请刷新查看最新数据"));
+  } catch (e) {
+    if (edit.value !== draft) return;
+    saveError.value = (e as Error).message;
+    if (e instanceof ApiError && e.status === 409 && draft.id) {
+      try {
+        await s.refresh();
+        if (edit.value !== draft) return;
+        const latest = groupsByProduct.value.get(draft.id) || [];
+        if (
+          latest.some(
+            (v) =>
+              v.version !== draft.version ||
+              !draft.variants.some(
+                (d: Row) => d.sid === v.sid && d.original === v.stock,
+              ),
+          )
+        ) {
+          conflict.value = latest;
+          saveError.value =
+            "商品或库存有变化。本次未保存，你的填写内容仍在上方。";
+        }
+      } catch {
+        saveError.value = "无法读取最新商品，已保留填写内容，请稍后重试";
+      }
+    }
+  } finally {
+    saving.value = false;
+  }
 }
 watch(
   current,
@@ -214,23 +295,35 @@ watch(
       />
       <template v-if="panel === '商品管理'"
         ><div class="flex wrapline spaced">
-          <input v-model="search" placeholder="搜索商品" /><select
-            v-model="filter"
-          >
+          <input
+            v-model="search"
+            aria-label="搜索商品"
+            placeholder="商品、规格或 #编号"
+          /><select v-model="filter" aria-label="商品状态">
             <option v-for="v in ['全部', '上架', '下架', '低库存']">
               {{ v }}
             </option></select
           ><button class="primary" @click="start()">发布商品</button>
         </div>
         <div class="panel spaced">
-          <div v-for="p in table" class="flex line wrapline">
+          <div v-if="!table.length" class="empty">没有符合条件的商品</div>
+          <div
+            v-for="{ item: p, range, low, count, units } in table"
+            :key="p.id"
+            class="flex line wrapline productRow"
+          >
             <img :src="photo(p.art)" width="60" />
             <div class="grow">
               {{ p.name }}
               <small>{{
                 p.featured ? "· 首页 " + p.featured : ""
-              }}</small><strong
-                >{{ p.category }}　{{ price(p.cents) }} 起</strong
+              }}</small><strong>{{ p.category }}　{{ range }}</strong>
+              <small>{{ count }} 个规格 · 共 {{ units }} 件</small>
+              <small v-if="p.visible && low.length" class="warn"
+                >需补货 ·
+                {{
+                  low.map((v) => v.spec + " " + v.stock + " 件").join("、")
+                }}</small
               >
             </div>
             <span>{{ p.visible ? "已上架" : "已下架" }}</span><button
@@ -357,8 +450,8 @@ watch(
     <div
       class="mask"
       v-if="edit"
-      @keydown.esc="edit = undefined"
-      @click.self="edit = undefined"
+      @keydown.esc="!saving && (edit = undefined)"
+      @click.self="!saving && (edit = undefined)"
     >
       <form
         class="box stack"
@@ -369,7 +462,9 @@ watch(
       >
         <div class="flex between">
           <h2>商品资料</h2>
-          <button type="button" @click="edit = undefined">关闭</button>
+          <button type="button" :disabled="saving" @click="edit = undefined">
+            关闭
+          </button>
         </div>
         <input v-model="edit.name" placeholder="商品名称" required /><textarea
           v-model="edit.detail"
@@ -423,8 +518,38 @@ watch(
           />
         </div>
         <button type="button" @click="edit.variants.push(variant())">
-          增加规格</button
-        ><button class="primary">保存商品</button>
+          增加规格
+        </button>
+        <section
+          v-if="saveError"
+          ref="saveNotice"
+          tabindex="-1"
+          class="receipt"
+          role="alert"
+        >
+          <strong>{{ saveError }}</strong>
+          <template v-if="conflict.length">
+            <p>
+              当前商品 · {{ conflict[0].name }} ·
+              {{ conflict[0].visible ? "上架" : "下架" }}
+            </p>
+            <p v-for="v in conflict" :key="v.sid">
+              {{ v.spec }}　{{ price(v.cents) }}　库存 {{ v.stock }} 件
+            </p>
+            <button
+              type="button"
+              class="soft spaced"
+              @click="
+                start(conflict.find((v) => v.sid === edit?.sid) || conflict[0])
+              "
+            >
+              放弃草稿，载入最新数据
+            </button>
+          </template>
+        </section>
+        <button class="primary" :disabled="saving || !!conflict.length">
+          {{ saving ? "保存中…" : "保存商品" }}
+        </button>
       </form>
     </div>
   </div>
