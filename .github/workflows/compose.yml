@@ -1,0 +1,39 @@
+name: Compose integration
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  persistence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: compose.yaml:compose.events.yaml
+      KKSHOP_TEST_RUN: isolated
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate disposable credentials
+        run: |
+          echo "KK_REDIS_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "KK_RABBIT_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+      - name: Start the full stack
+        run: |
+          docker compose config -q
+          docker compose up -d --build
+      - name: Verify delivery, Redis key and idempotent restart
+        run: |
+          id="$(node scripts/compose-smoke.mjs)"
+          docker compose exec -T redis sh -ec 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli exists kkshop:v1:categories' | grep -q 1
+          docker compose exec -T rabbit rabbitmqctl list_queues name | grep -F 'kkshop.notices.v1.dead'
+          docker compose restart app
+          node scripts/compose-smoke.mjs "$id"
+      - if: failure()
+        run: docker compose logs --tail=80 app
+      - if: always()
+        run: docker compose down --volumes

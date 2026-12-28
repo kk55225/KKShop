@@ -1,0 +1,41 @@
+# Opt-in overlay for local tests. Both services stay on the Compose network.
+services:
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${KK_REDIS_PASSWORD:?Set KK_REDIS_PASSWORD}
+    command: ["sh", "-ec", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no']
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      retries: 20
+      timeout: 3s
+  rabbit:
+    image: rabbitmq:4-alpine
+    hostname: kkshop-rabbit
+    environment:
+      RABBITMQ_DEFAULT_USER: shop
+      RABBITMQ_DEFAULT_PASS: ${KK_RABBIT_PASSWORD:?Set KK_RABBIT_PASSWORD}
+    volumes:
+      - messages:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 6s
+      retries: 30
+      timeout: 5s
+  app:
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbit:
+        condition: service_healthy
+    environment:
+      CACHE: "true"
+      EVENTS: "true"
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PASSWORD: ${KK_REDIS_PASSWORD:?Set KK_REDIS_PASSWORD}
+      SPRING_RABBITMQ_HOST: rabbit
+      SPRING_RABBITMQ_USERNAME: shop
+      SPRING_RABBITMQ_PASSWORD: ${KK_RABBIT_PASSWORD:?Set KK_RABBIT_PASSWORD}
+volumes:
+  messages:

@@ -45,3 +45,14 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm test
+      - name: Archive tested JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: kkshop-java21
+          path: |
+            target/kkshop.jar
+            LICENSE
+            THIRD_PARTY.md
+            src/main/resources/static/THIRD-PARTY.md
+          if-no-files-found: error
+          retention-days: 14
