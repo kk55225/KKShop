@@ -243,7 +243,7 @@ route("post", "/guide", goods, "按场景、规格和预算检索在售商品", 
     {
       query: { ...str, minLength: 1, maxLength: 140 },
       maxCents: { ...int, nullable: true, minimum: 0 },
-      useModel: bool,
+      useModel: { ...bool, nullable: true, default: false },
     },
     ["query"],
   ),

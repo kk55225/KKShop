@@ -4,7 +4,7 @@
 
 A Chinese-language storefront and seller console for studying transactional commerce. Explore the same order from both sides, from a coupon and a stock reservation through shipment, review and refund. The catalog includes 36 fictional products, 72 variants and 108 locally generated illustrations.
 
-## v1.6.0 · Shopping assistant
+## v1.6.1 · Shopping assistant
 
 Try the [shopping assistant](http://127.0.0.1:4196/?view=guide) in the Windows package or [use the default JAR port](http://127.0.0.1:4180/?view=guide). Pick the first example, compare up to three products and switch a variant to see how the price fits the original budget. Signing in from a product preserves the variant and quantity.
 
@@ -45,7 +45,7 @@ java -jar target/kkshop.jar
 
 Open the [store](http://127.0.0.1:4180/), choose 登录 and 体验买家. Open the [seller console](http://127.0.0.1:4180/seller) in a separate browser session and choose 体验卖家. The green headphones cost CNY 459. Claim and apply the starter voucher to pay CNY 439 with free shipping.
 
-The default H2 database resets on exit. For local persistence use `docker compose up -d --build` with Docker Compose v2 and a free port 4180. Flyway supports fresh installations and upgrades from RC1, RC2, 1.0.0, 1.2.0 and 1.5.0. Back up existing data and rehearse upgrades on a copy. Unrelated legacy schemas are unsupported.
+The default H2 database resets on exit. For local persistence use `docker compose up -d --build` with Docker Compose v2 and a free port 4180. Flyway supports fresh installations and upgrades from RC1, RC2, 1.0.0, 1.2.0, 1.5.0 and 1.6.0. Back up existing data and rehearse upgrades on a copy. Unrelated legacy schemas are unsupported.
 
 **Keep the demo on loopback.** Demo access includes an administrator session. All payments, tracking and refunds are simulated. Use fictional data only.
 

@@ -19,6 +19,17 @@ class ApiContractTest {
   }
 
   @Test
+  void onlyExplicitOptInEnablesModelRequests() throws Exception {
+    for (String flag :
+        List.of("", ",\"useModel\":null", ",\"useModel\":false", ",\"useModel\":true")) {
+      var request =
+          mapper.readValue("{\"query\":\"自习\"" + flag + "}", GuideController.Request.class);
+      assertEquals(flag.endsWith("true"), request.useModel());
+      assertNull(request.maxCents());
+    }
+  }
+
+  @Test
   @EnabledIf("hasBuild")
   void swaggerDescribesEveryControllerRoute() throws Exception {
     var expected = new TreeSet<String>();

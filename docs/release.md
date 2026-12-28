@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [迭代记录](versions.md) · [变更记录](../CHANGELOG.md) · [发布工作流](../.github/workflows/release.yml)
 
-## 版本 1.6.0
+## 版本 1.6.1
 
 推荐的 GitHub 项目简介
 
@@ -37,10 +37,10 @@ git push -u origin main
 
 ### 3. 创建发布草稿
 
-确认 `git rev-parse HEAD` 与 `git rev-list -n 1 v1.6.0` 相同，且该提交通过检查。推送本地标签会触发同一提交的全套检查。远端如果已存在同名标签，先核对指向，勿强制覆盖。
+确认 `git rev-parse HEAD` 与 `git rev-list -n 1 v1.6.1` 相同，且该提交通过检查。推送本地标签会触发同一提交的全套检查。远端如果已存在同名标签，先核对指向，勿强制覆盖。
 
 ```sh
-git push origin v1.6.0
+git push origin v1.6.1
 ```
 
 工作流仅在最后的草稿任务申请仓库内容写权限。两个验收工作流成功后，它会取出经过验证的 JAR，在 Windows runner 生成两个 ZIP 和 SHA-256 清单，再通过 GitHub CLI 创建 **Draft Release**。手动触发 Prepare release 时需要选择对应版本标签。
@@ -51,15 +51,15 @@ git push origin v1.6.0
 
 | 文件 | 用途 |
 | --- | --- |
-| KKShop-1.6.0-source.zip | Git 提交导出的完整源码 |
-| KKShop-1.6.0-Windows.zip | Java 21 环境下运行。解压后双击 KKShop-start.cmd |
-| KKShop-1.6.0-SHA256SUMS.txt | 两个 ZIP 与解压出的 JAR 的 SHA-256 |
+| KKShop-1.6.1-source.zip | Git 提交导出的完整源码 |
+| KKShop-1.6.1-Windows.zip | Java 21 环境下运行。解压后双击 KKShop-start.cmd |
+| KKShop-1.6.1-SHA256SUMS.txt | 两个 ZIP 与解压出的 JAR 的 SHA-256 |
 
-将三个文件放在同一目录并解压 Windows 包。Linux 可执行 `sha256sum -c KKShop-1.6.0-SHA256SUMS.txt`。PowerShell 可逐个运行 `Get-FileHash -Algorithm SHA256 文件名` 对照清单。不同 runner 的打包时间与构建环境会影响字节，校验时使用同一批附件。
+将三个文件放在同一目录并解压 Windows 包。Linux 可执行 `sha256sum -c KKShop-1.6.1-SHA256SUMS.txt`。PowerShell 可逐个运行 `Get-FileHash -Algorithm SHA256 文件名` 对照清单。不同 runner 的打包时间与构建环境会影响字节，校验时使用同一批附件。
 
 ## 版本说明
 
-1.6.0 的草稿正文来自源码包中的 [RELEASE-v1.6.0.md](RELEASE-v1.6.0.md)。将来若没有对应版本的说明文件，工作流使用自动生成的说明。
+1.6.1 的草稿正文来自源码包中的 [RELEASE-v1.6.1.md](RELEASE-v1.6.1.md)。将来若没有对应版本的说明文件，工作流使用自动生成的说明。
 
 ### 发布前复核
 

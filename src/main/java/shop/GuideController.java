@@ -14,7 +14,12 @@ class GuideController {
     this.model = model;
   }
 
-  record Request(String query, Integer maxCents, boolean useModel) {}
+  record Request(String query, Integer maxCents, Boolean useModel) {
+    Request {
+      // Jackson rejects missing primitive booleans. Omitted consent must stay offline.
+      useModel = Boolean.TRUE.equals(useModel);
+    }
+  }
 
   @PostMapping("/api/guide")
   ShoppingGuide.Result find(HttpServletRequest r, @RequestBody Request input) {

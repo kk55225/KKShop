@@ -23,6 +23,14 @@ async function login(login) {
 const buyer = await login("buyer"),
   admin = await login("seller");
 const shop = await (await call("catalog")).json();
+const guest = await call("guide", { query: "三百元以内适合自习的好物" });
+assert.equal(guest.status, 200);
+const defaults = await guest.json();
+assert.equal(defaults.mode, "offline");
+assert.equal(defaults.fallback, false);
+assert.equal(defaults.maxCents, 30000);
+assert(defaults.picks.length > 0);
+assert(defaults.picks.every((p) => p.cents <= defaults.maxCents));
 const input = { query: "周末露营，预算 250 元", useModel: true };
 assert.equal((await call("guide", input)).status, 401);
 assert.equal((await call("guide", input, admin)).status, 403);
