@@ -11,6 +11,7 @@ erDiagram
   MEMBER ||--o{ PREFERENCE : selects
   CATEGORY ||--o{ PRODUCT : groups
   PRODUCT ||--|{ SKU : offers
+  SKU ||--o| STOCK_ORIGIN : reconciles
   SKU ||--o{ INVENTORY_LOG : tracks
   SKU ||--o{ LINE_ITEM : identifies
   PURCHASE ||--|{ LINE_ITEM : contains
@@ -42,21 +43,23 @@ erDiagram
 | DEMO | true，首次在空用户表中插入 4 个账号、9 笔订单、1 个领券活动与 1 个限时购活动 |
 | BOOTSTRAP_ADMIN_PASSWORD | 默认留空。关闭演示模式后可一次性初始化管理员，见[部署说明](operations.md) |
 | ORDER_MINUTES | 30，使用正整数 |
-| CACHE | false。启用时通过 SPRING_DATA_REDIS_HOST 等配置连接，分类缓存 45 秒，事务提交后失效，连接错误时回查数据库 |
+| CHECKOUT_CAPACITY | 12。单应用实例允许同时进行的结算事务数，需为正整数。没有可用名额时返回 429 |
+| CACHE | false。本地分类缓存 3 秒。设为 true 时额外启用 Redis，TTL 45 秒，事务提交后失效，连接失败时读数据库 |
 | EVENTS | false。启用时使用 SPRING_RABBITMQ_HOST、SPRING_RABBITMQ_USERNAME 和 SPRING_RABBITMQ_PASSWORD 配置连接 |
 
 默认异步任务直接在数据库中生成通知，无需其他服务。开启 RabbitMQ 后改为传递历史事件编号，代理确认后标记已发布。通知表主键确保同一事件只生成一条通知。详见[部署、重试和恢复](operations.md)。
 
 ## 如何复测
 
-运行 `mvn test` 使用隔离的 H2。若设置 `TEST_DB_URL`、`TEST_DB_USER` 和 `TEST_DB_PASSWORD` 则改用专门的**一次性空测试库**。该测试会写订单和账号，不能对日常运行库执行。Windows 的 `scripts/mysql-test.ps1` 可从本地 MySQL 8.4 解压目录启动临时数据库，需要 PowerShell 7、`-Bin` 指向 MySQL bin 目录、`-Scratch` 指向已存在的纯英文临时目录。结束后关闭该实例并保留测试目录以便排错。
+运行 `mvn test` 使用隔离的 H2。先构建前端可生成 OpenAPI 文档，未构建时会跳过接口路由对照测试。若设置 `TEST_DB_URL`、`TEST_DB_USER` 和 `TEST_DB_PASSWORD` 则改用专门的**一次性空测试库**。该测试会写订单和账号，不能对日常运行库执行。Windows 的 `scripts/mysql-test.ps1` 可从本地 MySQL 8.4 解压目录启动临时数据库，需要 PowerShell 7、`-Bin` 指向 MySQL bin 目录、`-Scratch` 指向已存在的纯英文临时目录。结束后关闭该实例并保留测试目录以便排错。
 
 | 本地验收 | 预期与实测 |
 | --- | --- |
-| H2 与 MySQL 8.4.10 | 两轮各 15 项 JUnit 测试通过，包含双库集成和代理确认模拟 |
+| H2 与 MySQL 8.4.10 | 完整构建后两轮各通过 20 项 JUnit 测试，包含双库集成、代理确认模拟及 API 路由核对 |
 | 限时购 | 60 个买家争抢 7 份名额，成功 7 单，拒绝 53 单。活动价、限购、停止、过期、退款和回补均有断言 |
 | 消息 | 同一事件并发投递 12 次生成 1 条通知，重复投递保持已读。模拟拒绝与退回时保留待投递标记 |
-| 升级 | 临时 H2 文件从 RC2 启动并升级到当前 JAR，验证重复请求、存量订单、取消和旧体验令牌 |
+| HTTP 并发 | 24 个买家争抢 12 个名额、2,000 次读取及取消回补见[验收数据](http-load.md) |
+| 升级 | 临时 H2 文件分别从 RC2 和 1.0.0 启动并升级到当前 JAR，验证重复请求、存量订单、取消和旧体验令牌 |
 | 库存并发 | 100 位买家、20 个工作线程争抢 10 件库存，成功 10 笔，剩余 0 |
 | 重复操作 | 同一请求提交 16 次产生 1 单，8 次并发取消仅 1 次生效 |
 | 交易回滚 | 多规格中一项无货时整单回滚，超时和退款只释放一次 |
@@ -74,4 +77,4 @@ mvn -B -ntp verify
 npm test --prefix web
 ```
 
-最后一条命令会在本机随机端口依次启动演示和非演示进程，自动跑完页面、接口、[201 笔新增订单回归](order-reliability.md)、活动通知与管理员初始化，结束后关闭进程。[分页基准](benchmark.md)与 [RC2 升级演练](operations.md)可单独运行。日志与测试截图留在 `target`。在 web 目录中设置 `SHOTS=../docs` 可更新展示截图。GitHub Actions 配置见 [verify.yml](../.github/workflows/verify.yml)。本机未运行 Docker、远程 Actions、Redis 或 RabbitMQ 联调。
+最后一条命令会在本机随机端口依次启动演示和非演示进程，自动跑完页面、接口、[201 笔新增订单回归](order-reliability.md)、活动通知与管理员初始化，结束后关闭进程。[分页基准](benchmark.md)与 [旧版升级演练](operations.md)可单独运行。日志与测试截图留在 `target`。在 web 目录中设置 `SHOTS=../docs` 可更新展示截图。GitHub Actions 配置见 [verify.yml](../.github/workflows/verify.yml)。本机未运行 Docker、远程 Actions、Redis 或 RabbitMQ 联调。

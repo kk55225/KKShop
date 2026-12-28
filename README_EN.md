@@ -4,13 +4,17 @@
 
 A Chinese-language storefront and seller console for studying transactional commerce. Explore the same order from both sides, from a coupon and a stock reservation through shipment, review and refund. The catalog includes 36 fictional products, 72 variants and 108 locally generated illustrations.
 
-**1.0.0** adds [limited-time offers](docs/sales.png), [mobile checkout](docs/sale-phone.png) and [order notifications](docs/notices.png). One purchase per buyer and offer is enforced in the same transaction as the stock update. Cancellations, expiry and approved refunds release both resources.
+**1.2.0** adds a [reconciliation dashboard](docs/operations.png), audited notification replay, bounded checkout concurrency, a local category cache and [offline Swagger UI](docs/api-docs.png). The [HTTP load test](docs/http-load.md) uses 24 buyer sessions and verifies that 72 logical submissions produce exactly 12 orders. After cancellation, all stock and offer slots are restored.
+
+The shop supports [limited-time offers](docs/sales.png), [mobile checkout](docs/sale-phone.png) and [order notifications](docs/notices.png). One purchase per buyer and offer is enforced in the same transaction as the stock update. Cancellations, expiry and approved refunds release both resources.
 
 ![Storefront](docs/shop.png)
 
 ## Run locally
 
-Use JDK 21, Maven 3.9 and Node.js 22.12 or later. Run from the repository root.
+For the Windows demo, install Java 21, extract the release ZIP and double-click `KKShop-start.cmd`. Open [the storefront](http://127.0.0.1:4188/) or [Swagger UI](http://127.0.0.1:4188/api-docs.html). The launcher uses port 4188. Running the JAR directly uses port 4180.
+
+To build from source, use JDK 21, Maven 3.9 and Node.js 22.12 or later. Run from the repository root.
 
 ```sh
 npm ci --prefix web
@@ -21,7 +25,7 @@ java -jar target/kkshop.jar
 
 Open the [store](http://127.0.0.1:4180/), choose 登录 and 体验买家. Open the [seller console](http://127.0.0.1:4180/seller) in a separate browser session and choose 体验卖家. The green headphones cost CNY 459. Claim and apply the starter voucher to pay CNY 439 with free shipping.
 
-The default H2 database resets on exit. For local persistence use `docker compose up -d --build` with Docker Compose v2 and a free port 4180. Flyway supports fresh installations and the RC2 schema. Back up existing data and rehearse upgrades on a copy. Unrelated legacy schemas are unsupported.
+The default H2 database resets on exit. For local persistence use `docker compose up -d --build` with Docker Compose v2 and a free port 4180. Flyway supports fresh installations and upgrades from RC2 and 1.0.0. Back up existing data and rehearse upgrades on a copy. Unrelated legacy schemas are unsupported.
 
 **Keep the demo on loopback.** Demo access includes an administrator session. All payments, tracking and refunds are simulated. Use fictional data only.
 
@@ -39,4 +43,4 @@ Vue 3, Pinia and TypeScript use a same-origin Spring Boot 4 API. The backend rec
 
 The [MySQL benchmark](docs/benchmark.md) measures a 20-ID page after 45,000 orders in a 50,000-row fixture. Median local time was 6.656 ms for OFFSET and 1.054 ms for keyset pagination including anchor lookup. This measures ID selection only. See [deployment and recovery](docs/operations.md) for details.
 
-See [tests and configuration](docs/engineering.md), [asset provenance](THIRD_PARTY.md) and the [MIT license](LICENSE). Third-party dependencies retain their original terms.
+See [release steps](docs/release.md), [tests and configuration](docs/engineering.md), [asset provenance](THIRD_PARTY.md) and the [MIT license](LICENSE). Third-party dependencies retain their original terms.

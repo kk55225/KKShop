@@ -1,5 +1,7 @@
 # HTTP 接口速查
 
+运行服务后访问 `/api-docs.html` 可离线浏览和试用接口。`/reference/openapi.json` 提供 OpenAPI 3.0.3 合同，构建时校验格式，并由 [ApiContractTest](../src/test/java/shop/ApiContractTest.java) 与 Spring 注册的 HTTP 方法和路径对照。写请求会实际修改当前实例的数据。
+
 统一前缀为 `/api`，请求体使用 JSON。登录返回 `token` 和 `user`，后续请求使用 `Authorization: Bearer <token>`。价格与金额使用整数分。业务冲突通常返回 409，未登录返回 401，角色不符返回 403，错误信息见 `error`。
 
 | 方法和路径 | 角色 | 用途 |
@@ -23,6 +25,8 @@
 | GET /orders | 买家或卖家 | 兼容 RC1 数组返回格式，支持相同查询参数。每次最多 200 笔，以最后一笔 ID 继续 |
 | POST /orders/{id}/{action} | 按动作 | body 传 note，见下表 |
 | POST /review/{id}/{sid} | 买家 | 完成后提交 stars 和 body，每订单规格一次 |
+| GET /operations/report | 管理员 | 只读核对，返回 checks、delivery、cache、transport、checkedAt 和记录数 |
+| POST /operations/notices/{id}/retry | 管理员 | 按历史事件编号补发已发布满 60 秒且未送达的通知，不改变订单状态。重复或不符合条件返回 409 |
 | GET /management | 卖家 | 销量、统计、流水与审计。仅管理员返回会员列表 |
 | PUT /goods | 卖家 | id、version、name、detail、cid、art、visible、featured、variants。新建商品 id 和 version 填 0 |
 | POST /offers | 管理员 | name、threshold、discount、count、days |
@@ -44,6 +48,8 @@
 每笔订单包含 items、events 与 saleId，普通订单的 saleId 为空，不返回总页数。游标无效或分页参数越界返回 400。排序和读写并发边界见[修复记录](order-reliability.md)。
 
 ## 提交订单
+
+并发结算名额已满时返回 429，请保留原请求号与请求内容，短暂退避重试。409 表示业务冲突，应先检查响应内容。
 
 请求头 `Idempotency-Key` 长度 12 至 80，允许字母、数字、下划线和短横线。下例以初始商品数据、不使用优惠券为例，实际价格请从目录读取。
 

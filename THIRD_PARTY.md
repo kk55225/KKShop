@@ -13,7 +13,8 @@
 | 用途 | 来源与版本记录 |
 | --- | --- |
 | 前端 | Vue、Pinia、Element Plus、Apache ECharts、Lucide Vue Next 等见 [锁文件](web/package-lock.json) |
+| API 文档 | Swagger UI 5.36.0，构建时从锁定的 npm 包复制本地静态文件及 LICENSE、NOTICE、swagger-ui-bundle.js.LICENSE.txt，位于 JAR 内 static/reference/ |
 | 后端 | Spring Boot、Spring Security、Flyway、H2、MySQL Connector/J、Redis 与 AMQP 客户端等见 [pom.xml](pom.xml) |
 | 开发和测试 | Sharp、Vite、Playwright、JUnit 及其依赖由包管理器安装 |
 
-各依赖按其自身许可提供。前端生产构建会生成 `THIRD-PARTY.md`，启动后可从站点根目录查看。后端可用 `mvn dependency:tree` 核对传递依赖，并查阅对应版本包内的许可和声明。对外分发二进制文件或容器前，需单独核对所捆绑组件的再分发条件，尤其是数据库驱动与镜像。
+各依赖按其自身许可提供。前端生产构建会生成 `THIRD-PARTY.md`，启动后可从站点根目录查看。Windows 包中的 `java-dependencies.sha256` 列出 JAR 内 BOOT-INF/lib 各组件文件名和校验值。后端可用 `mvn dependency:tree` 核对传递依赖，并查阅对应版本包内的许可和声明。对外分发二进制文件或容器前，需单独核对所捆绑组件的再分发条件，尤其是数据库驱动与镜像。
