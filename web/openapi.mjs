@@ -179,7 +179,7 @@ function route(
     summary,
     description: "权限 · " + role + "。" + details,
     security:
-      path === "/catalog"
+      path === "/catalog" || path === "/guide"
         ? [{ bearer: [] }, {}]
         : publicRoute
           ? []
@@ -209,6 +209,7 @@ route("get", "/status", auth, "服务就绪状态", "公开", {
     ready: bool,
     demo: bool,
     lab: bool,
+    guide: choice("offline", "qwen", "ollama"),
   }),
 });
 route("post", "/session/{mode}", auth, "登录、注册或演示登录", "公开", {
@@ -235,6 +236,48 @@ route("put", "/me", auth, "编辑资料或修改密码", "已登录", {
 });
 const seller = param("seller", bool);
 const list = array(obj({}, []));
+route("post", "/guide", goods, "按场景、规格和预算检索在售商品", "公开", {
+  details:
+    "useModel 默认关闭。开启时仅登录买家可以请求模型辅助。模型不可用时回退离线检索。商品价格和库存由服务器读取。",
+  input: obj(
+    {
+      query: { ...str, minLength: 1, maxLength: 140 },
+      maxCents: { ...int, nullable: true, minimum: 0 },
+      useModel: bool,
+    },
+    ["query"],
+  ),
+  result: obj({
+    mode: choice("offline", "qwen", "ollama"),
+    topic: str,
+    minCents: { ...int, nullable: true },
+    maxCents: { ...int, nullable: true },
+    fallback: bool,
+    picks: array(obj({ sid: int, cents: int, stock: int, reason: str })),
+  }),
+});
+route(
+  "get",
+  "/operations/restock",
+  "运营",
+  "按近两周成交估算备货缺口",
+  "卖家",
+  {
+    params: [
+      param("days", { ...int, minimum: 1, maximum: 60, default: 14 }, "query"),
+    ],
+    result: array(
+      obj({
+        sid: int,
+        stock: int,
+        recent: int,
+        previous: int,
+        target: int,
+        gap: int,
+      }),
+    ),
+  },
+);
 route("get", "/catalog", goods, "商品、规格、分类和活动", "公开", {
   params: [seller],
   details: "seller=true 时需卖家会话，包含下架商品。",

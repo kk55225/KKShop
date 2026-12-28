@@ -24,7 +24,10 @@ class Identity {
 
   private final ApplicationAvailability availability;
 
-  Identity(Accounts a, ApplicationAvailability availability) {
+  private final GuideModel model;
+
+  Identity(Accounts a, ApplicationAvailability availability, GuideModel model) {
+    this.model = model;
     this.availability = availability;
     this.a = a;
     db = a.jdbc();
@@ -37,6 +40,8 @@ class Identity {
     return Map.of(
         "ready",
         availability.getReadinessState() == ReadinessState.ACCEPTING_TRAFFIC,
+        "guide",
+        model.provider(),
         "lab",
         demo && lab,
         "demo",
