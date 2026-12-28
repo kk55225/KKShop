@@ -67,6 +67,15 @@ const { token: buyer } = await call("session/login", "", {
 const { token: seller } = await call("session/demo", "", { login: "seller" });
 const { token: staff } = await call("session/demo", "", { login: "staff" });
 const { token: other } = await call("session/demo", "", { login: "visitor" });
+await call(
+  "flash-sales",
+  staff,
+  { sid: 3, cents: 10, quota: 1, minutes: 3 },
+  403,
+);
+await call("flash-sales/1/stop", buyer, {}, 403);
+await call("notices", seller, undefined, 403);
+await call("notices", "", undefined, 401);
 await call("categories", staff, { id: 0, name: "权限测试" }, 403);
 const info = await call("management", seller);
 assert(info.sales.some((row) => row.dt === info.today));

@@ -28,6 +28,7 @@ import {
   type Item,
 } from "./main";
 import Orders from "./Orders.vue";
+import SaleStrip from "./SaleStrip.vue";
 const Admin = defineAsyncComponent(() => import("./Admin.vue"));
 const s = useStore(),
   page = ref("shop"),
@@ -204,7 +205,6 @@ async function checkout() {
   if (!address.value.trim() || !lines.value.length)
     return say("请选择商品并填写收货信息");
   if (pending.value) return;
-  pending.value = true;
   const body = {
     address: address.value,
     coupon: discount.value ? coupon.value : null,
@@ -214,6 +214,11 @@ async function checkout() {
       qty: prefs(p.sid).qty,
     })),
   };
+  await submitOrder(body);
+}
+async function submitOrder(body: Row) {
+  if (pending.value) return;
+  pending.value = true;
   const json = JSON.stringify(body),
     last = JSON.parse(sessionStorage.checkout || "{}");
   const key = last.json === json ? last.key : crypto.randomUUID();
@@ -221,15 +226,15 @@ async function checkout() {
   try {
     await api("orders", body, "POST", key);
     sessionStorage.removeItem("checkout");
-    await s.refresh();
-    go("orders");
-    say("订单已提交");
   } catch (e) {
-    await s.refresh();
+    await s.refresh().catch(() => {});
     throw e;
   } finally {
     pending.value = false;
   }
+  go("orders");
+  say("订单已提交");
+  await s.refresh().catch(() => say("订单已提交，请刷新查看最新库存"));
 }
 async function edit() {
   await api("me", profile.value, "PUT");
@@ -329,6 +334,12 @@ onMounted(async () => {
             </button>
           </div>
         </section>
+        <SaleStrip
+          v-if="page === 'shop' && !query && !category && s.sales.length"
+          :pending="pending"
+          :submit="submitOrder"
+          @login="auth"
+        />
         <div
           class="flex promos"
           v-if="s.coupons.length && page === 'shop' && !query && !category"
@@ -408,8 +419,8 @@ onMounted(async () => {
             </div>
             <div class="flex between pad">
               <div>
-                <button class="name" @click="open(p)">{{ p.name }}</button
-                ><strong>{{ price(p.cents) }}</strong>
+                <button class="name" @click="open(p)">
+                  {{ p.name }}</button><strong>{{ price(p.cents) }}</strong>
               </div>
               <button
                 class="circle"

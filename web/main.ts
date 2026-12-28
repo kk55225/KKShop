@@ -4,6 +4,19 @@ import App from "./App.vue";
 import "./style.css";
 
 export type Row = Record<string, any>;
+export type Sale = {
+  id: number;
+  sid: number;
+  cents: number;
+  quota: number;
+  remaining: number;
+  ends_ms: number;
+  name: string;
+  art: number;
+  spec: string;
+  stock: number;
+  regular: number;
+};
 export type Item = {
   id: number;
   name: string;
@@ -75,6 +88,8 @@ export async function api(
 export const useStore = defineStore("app", () => {
   const user = ref<Row>(),
     goods = ref<Item[]>([]),
+    sales = ref<Sale[]>([]),
+    clockOffset = ref(0),
     cats = ref<Row[]>([]),
     coupons = ref<Row[]>([]),
     bag = ref<Row[]>([]),
@@ -87,6 +102,8 @@ export const useStore = defineStore("app", () => {
     const admin = user.value && user.value.kind !== "BUYER";
     const c = await api("catalog?seller=" + !!admin);
     goods.value = c.goods;
+    sales.value = c.flashSales;
+    clockOffset.value = c.serverNow - Date.now();
     cats.value = c.categories;
     coupons.value = c.coupons;
     if (user.value) {
@@ -114,6 +131,8 @@ export const useStore = defineStore("app", () => {
     user,
     goods,
     cats,
+    sales,
+    clockOffset,
     coupons,
     bag,
     owned,

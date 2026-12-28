@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from "vue";
 import { ArrowLeft, ArrowRight, Search, RefreshCw } from "lucide-vue-next";
+import Inbox from "./Inbox.vue";
 import { stamp, price, photo, status, api, say, useStore } from "./main";
 
 type Order = {
   id: string;
+  saleId: number | null;
   state: string;
   address: string;
   created: string;
@@ -72,6 +74,14 @@ async function load(path = [""], scroll = false): Promise<void> {
   } finally {
     if (request === revision) loading.value = false;
   }
+}
+function locate(id: string) {
+  if (q.value === id && !filter.value) {
+    load();
+    return;
+  }
+  filter.value = "";
+  q.value = id;
 }
 function reset() {
   filter.value = "";
@@ -150,7 +160,14 @@ async function submit() {
 <template>
   <div class="flex between title" ref="top">
     <h2>{{ seller ? "订单与售后" : "我的订单" }}</h2>
-    <button class="soft" @click="load()"><RefreshCw :size="15" />刷新</button>
+    <div class="flex">
+      <Inbox v-if="!seller" @locate="locate" /><button
+        class="soft"
+        @click="load()"
+      >
+        <RefreshCw :size="15" />刷新
+      </button>
+    </div>
   </div>
   <form class="order-tools flex wrapline" @submit.prevent="load()">
     <label class="order-search flex">
@@ -218,7 +235,8 @@ async function submit() {
         </div>
         <div v-for="l in o.items" :key="l.sid" class="line flex">
           <img :src="photo(l.art)" width="56" /><span class="grow"
-            >{{ l.name }} · {{ l.spec }} × {{ l.qty }}</span
+            ><b v-if="o.saleId" class="sale-label">限时购</b>{{ l.name }} ·
+            {{ l.spec }} × {{ l.qty }}</span
           ><span>{{ price(l.cents * l.qty) }}</span
           ><button
             class="soft"
@@ -290,6 +308,15 @@ async function submit() {
   </div>
 </template>
 <style scoped>
+.sale-label {
+  display: inline-block;
+  color: #9c451c;
+  background: #fff0df;
+  padding: 1px 6px;
+  margin-right: 6px;
+  border-radius: 5px;
+  font-size: 12px;
+}
 .order-tools {
   padding: 14px;
   border: 1px solid var(--line);

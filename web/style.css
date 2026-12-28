@@ -463,6 +463,14 @@ strong {
   padding: 14px;
   backdrop-filter: blur(4px);
 }
+dialog.box {
+  color: var(--ink);
+  max-width: calc(100vw - 24px);
+}
+dialog.box::backdrop {
+  background: #182d2580;
+  backdrop-filter: blur(4px);
+}
 .box,
 .panel {
   padding: 24px;

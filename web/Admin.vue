@@ -18,6 +18,7 @@ import {
   type Item,
 } from "./main";
 import Orders from "./Orders.vue";
+import SaleEditor from "./SaleEditor.vue";
 charts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 defineEmits(["logout"]);
 const s = useStore(),
@@ -167,7 +168,7 @@ function save() {
             '商品管理',
             '订单售后',
             '库存流水',
-            ...(admin ? ['营销与分类', '用户权限'] : []),
+            ...(admin ? ['限时购', '营销与分类', '用户权限'] : []),
             '操作记录',
           ]"
           :class="{ active: panel === v }"
@@ -272,6 +273,7 @@ function save() {
           </div>
         </div></template
       >
+      <SaleEditor v-if="admin && panel === '限时购'" />
       <div v-if="panel === '营销与分类'" class="split spaced">
         <form
           class="panel stack"

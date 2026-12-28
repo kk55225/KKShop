@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node check.mjs",
+    "test": "node check.mjs && node check.mjs --no-demo",
     "build": "vue-tsc --noEmit && vite build",
     "art": "node art.mjs"
   },
