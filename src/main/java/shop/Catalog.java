@@ -228,31 +228,6 @@ class Catalog {
     cache.invalidate();
   }
 
-  @GetMapping("/management")
-  Object management(HttpServletRequest r) {
-    long u = a.require(r, "SELLER");
-    boolean admin = a.profile(u).get("kind").equals("ADMIN");
-    return Map.of(
-        "members",
-        admin
-            ? db.queryForList("select id,nickname,login,kind,enabled from member order by id")
-            : List.of(),
-        "audit",
-        db.queryForList("select * from audit order by id desc limit 100"),
-        "stock",
-        db.queryForList(
-            "select i.*,p.name,s.spec from inventory_log i join sku s on i.sid=s.id join product p"
-                + " on p.id=s.pid order by i.id desc limit 200"),
-        "today",
-        java.time.LocalDate.now().toString(),
-        "sales",
-        SalesReport.daily(db),
-        "rank",
-        db.queryForList(
-            "select p.name,sum(s.sold) as units from sku s join product p on p.id=s.pid group by"
-                + " p.id,p.name order by units desc limit 10"));
-  }
-
   record Access(boolean enabled, String kind) {}
 
   @PutMapping("/member/{id}")

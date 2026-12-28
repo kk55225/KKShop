@@ -61,6 +61,7 @@ async function request(path, token, body, key) {
   const text = await resp.text();
   return {
     code: resp.status,
+    bytes: Buffer.byteLength(text),
     data: text ? JSON.parse(text) : null,
     ms: performance.now() - start,
   };
@@ -174,7 +175,18 @@ try {
     remaining: after.remaining,
   };
   const readOrder = "orders/page?seller=true&size=20";
-  for (const path of ["catalog", readOrder]) {
+  const dashboard = "operations/overview";
+  // Same seeded shop at the same checkout stage. Compare the report JSON only.
+  const legacy = await request("management", admin);
+  const overview = await request(dashboard, admin);
+  assert.equal(legacy.code, 200);
+  assert.equal(overview.code, 200);
+  assert.equal(
+    overview.data.summary.orders,
+    legacy.data.sales.reduce((sum, row) => sum + row.orders_count, 0),
+  );
+  report.reportBytes = { legacy: legacy.bytes, overview: overview.bytes };
+  for (const path of ["catalog", readOrder, dashboard]) {
     await workers(80, 8, () => ok(path, admin));
     for (const concurrency of [4, 16]) {
       const start = performance.now();
@@ -182,7 +194,11 @@ try {
         const r = await request(path, admin);
         assert.equal(r.code, 200);
         if (path === "catalog") assert.equal(r.data.goods.length, 72);
-        else assert.equal(r.data.rows.length, 20);
+        else if (path === dashboard) {
+          assert.equal(r.data.trend.length, 60);
+          assert.equal(r.data.summary.orders, overview.data.summary.orders);
+          assert(!("members" in r.data));
+        } else assert.equal(r.data.rows.length, 20);
         return { code: r.code, ms: r.ms };
       });
       report.reads.push({

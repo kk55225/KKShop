@@ -77,7 +77,38 @@ await call("flash-sales/1/stop", buyer, {}, 403);
 await call("notices", seller, undefined, 403);
 await call("notices", "", undefined, 401);
 await call("categories", staff, { id: 0, name: "权限测试" }, 403);
+for (const path of [
+  "operations/overview",
+  "management/log/audit",
+  "management/log/stock",
+  "management/members",
+]) {
+  await call(path, "", undefined, 401);
+  await call(path, buyer, undefined, 403);
+}
+await call("management/members", staff, undefined, 403);
+await call("management/log/members", staff, undefined, 400);
+await call("management/members?after=-1", seller, undefined, 400);
+const users = await call("management/members", seller);
+assert(users.rows.length > 0 && users.rows.length <= 50);
+assert(users.rows.every((m) => !("passhash" in m) && !("address" in m)));
+const report = await call("operations/overview", staff);
+assert.equal(report.trend.length, 60);
+assert.equal(report.trend.at(-1).date, report.today);
+assert(!("members" in report || "audit" in report || "stock" in report));
 const info = await call("management", seller);
+assert.equal(
+  report.summary.orders,
+  info.sales.reduce((n, r) => n + r.orders_count, 0),
+);
+assert.equal(
+  report.summary.amount,
+  info.sales
+    .filter((r) => ["PAID", "DONE", "SHIPPED"].includes(r.state))
+    .reduce((n, r) => n + r.total, 0),
+);
+for (const log of ["stock", "audit"])
+  assert.deepEqual(await call("management/log/" + log, staff), info[log]);
 assert(info.sales.some((row) => row.dt === info.today));
 const p = goods.find((row) => row.stock >= 2 && row.cents >= 19900);
 const { sid, cents } = p;

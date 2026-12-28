@@ -383,6 +383,40 @@ route("post", "/flash-sales", goods, "发布限时购", "管理员", {
   input: obj({ sid: int, cents: int, quota: int, minutes: int }),
 });
 route("post", "/flash-sales/{id}/stop", goods, "提前结束活动", "管理员");
+route(
+  "get",
+  "/operations/overview",
+  ops,
+  "经营概览与最近 60 个自然日的成交数据",
+  "卖家",
+  {
+    result: obj({
+      today: str,
+      summary: obj({
+        orders: int,
+        amount: int,
+        refunded: int,
+        awaitingShipment: int,
+        awaitingRefund: int,
+      }),
+      trend: array(obj({ date: str, amount: int, orders: int })),
+      rank: array(obj({ name: str, art: int, units: int })),
+    }),
+    details: "金额单位为分。按下单日期和当前状态统计，空白日期补零。",
+  },
+);
+route(
+  "get",
+  "/management/log/{section}",
+  ops,
+  "按需读取库存流水或操作记录",
+  "卖家",
+  { ids: { section: choice("stock", "audit") }, result: list },
+);
+route("get", "/management/members", ops, "分页读取会员权限", "管理员", {
+  params: [param("after", { ...int, minimum: 0 })],
+  result: obj({ rows: list, next: { ...int, nullable: true } }),
+});
 route("get", "/management", ops, "经营汇总、库存和审计记录", "卖家", {
   result: obj({
     members: list,
