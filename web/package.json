@@ -1,11 +1,12 @@
 {
   "name": "kkshop-web",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node openapi.mjs && vite",
     "test": "node check.mjs && node check.mjs --no-demo",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "node openapi.mjs && vue-tsc --noEmit && vite build",
     "art": "node art.mjs"
   },
   "dependencies": {
@@ -16,10 +17,12 @@
     "vue": "^3.5.13"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "12.1.0",
     "@playwright/test": "^1.57.0",
     "@vitejs/plugin-vue": "^6.0.1",
     "prettier": "^3.7.0",
     "sharp": "^0.35.6",
+    "swagger-ui-dist": "5.36.0",
     "typescript": "~5.9.3",
     "vite": "^7.3.0",
     "vue-tsc": "^3.2.0"

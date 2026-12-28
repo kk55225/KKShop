@@ -5,6 +5,7 @@
 !web/
 !web/**
 web/node_modules
+web/public/reference
 web/.env*
 web/test-results
 web/playwright-report

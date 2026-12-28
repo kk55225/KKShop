@@ -34,6 +34,7 @@ const server = spawn(
     "--shop.redis=false",
     "--shop.rabbit=false",
     "--shop.timeout=30",
+    "--shop.checkout-capacity=12",
   ],
   {
     cwd,
@@ -105,6 +106,7 @@ try {
       "api-test.mjs",
       "order-regression.mjs",
       "sale-test.mjs",
+      "operations-test.mjs",
     ]) {
       await new Promise((resolve, reject) => {
         const task = spawn(process.execPath, [test], {
