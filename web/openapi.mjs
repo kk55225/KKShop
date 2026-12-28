@@ -299,15 +299,31 @@ route("put", "/bag/{sid}", trade, "更改购物袋或收藏", "买家", {
   input: obj({ qty: int, saved: bool }),
 });
 route("post", "/claim/{cid}", trade, "领取优惠券", "买家");
+const requestKey = param(
+  "Idempotency-Key",
+  { type: "string", pattern: "^[a-zA-Z0-9_-]{12,80}$" },
+  "header",
+);
+route(
+  "post",
+  "/orders/resolve",
+  trade,
+  "核对下单结果并关闭未成单请求",
+  "买家",
+  {
+    params: [requestKey],
+    result: obj({
+      outcome: choice("FOUND", "CLOSED"),
+      id: { ...str, nullable: true },
+      amount: { ...int, nullable: true },
+    }),
+    details:
+      "只使用原请求号。FOUND 返回原单号与金额（分），保留订单当前状态。CLOSED 表示未成单且已拦截同号的迟到请求。可重复核对。",
+  },
+);
 route("post", "/orders", trade, "幂等下单", "买家", {
   input: ref("Checkout"),
-  params: [
-    param(
-      "Idempotency-Key",
-      { type: "string", pattern: "^[a-zA-Z0-9_-]{12,80}$" },
-      "header",
-    ),
-  ],
+  params: [requestKey],
   result: obj({ id: str }),
   details:
     "重试沿用请求号和原始内容。限时购提供 saleId，单件单规格，不可用券。繁忙返回 429。",

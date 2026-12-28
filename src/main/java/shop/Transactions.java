@@ -54,6 +54,17 @@ class Transactions {
     }
   }
 
+  @PostMapping("/orders/resolve")
+  Orders.Receipt resolve(HttpServletRequest r, @RequestHeader("Idempotency-Key") String key) {
+    long uid = a.require(r, "BUYER");
+    if (!permits.tryAcquire()) throw new Problem(429, "结算繁忙，请稍后再次核对");
+    try {
+      return o.resolve(uid, key);
+    } finally {
+      permits.release();
+    }
+  }
+
   record Change(String note) {}
 
   @PostMapping("/orders/{id}/{action}")

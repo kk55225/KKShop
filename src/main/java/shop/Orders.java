@@ -41,9 +41,43 @@ class Orders {
 
   record Snapshot(int sid, String name, String spec, int art, int price, int qty) {}
 
+  record Receipt(String outcome, String id, Long amount) {}
+
+  private boolean closed(long user, String key) {
+    return !db.queryForList(
+            "select 1 from closed_checkout where uid=? and request_id=?", Integer.class, user, key)
+        .isEmpty();
+  }
+
+  // Both paths lock the same buyer before the first snapshot read. A missing order
+  // is definitive only once the original request can no longer create one.
+  @Transactional
+  public Receipt resolve(long user, String key) {
+    validateKey(key);
+    lockBuyer(user);
+    var found =
+        db.query(
+            "select id,amount from purchase where uid=? and request_id=?",
+            (rs, i) -> new Receipt("FOUND", rs.getString(1), rs.getLong(2)),
+            user,
+            key);
+    if (!found.isEmpty()) return found.getFirst();
+    if (!closed(user, key))
+      db.update("insert into closed_checkout(uid,request_id) values(?,?)", user, key);
+    return new Receipt("CLOSED", null, null);
+  }
+
+  private void lockBuyer(long user) {
+    db.queryForObject("select id from member where id=? for update", Long.class, user);
+  }
+
+  private static void validateKey(String key) {
+    check(key != null && key.matches("[a-zA-Z0-9_-]{12,80}"), "请求编号无效");
+  }
+
   @Transactional
   public String create(long user, Checkout c, String key) {
-    check(key.matches("[a-zA-Z0-9_-]{12,80}"), "请求编号无效");
+    validateKey(key);
     String address = field(c.address, 255);
     check(c.items != null && !c.items.isEmpty() && c.items.size() <= 80, "请选择商品");
     var sorted = new TreeMap<Integer, Line>();
@@ -72,7 +106,7 @@ class Orders {
                 + sorted
                 + (c.saleId == null ? "" : "#sale:" + c.saleId));
     // Serialize checkouts by buyer, then lock inventory in increasing SKU order.
-    db.queryForObject("select id from member where id=? for update", Long.class, user);
+    lockBuyer(user);
     var prior =
         db.queryForList(
             "select signature,id from purchase where uid=? and request_id=?", user, key);
@@ -80,6 +114,7 @@ class Orders {
       check(prior.getFirst().get("signature").equals(signature), "同一请求的结算内容发生变化");
       return prior.getFirst().get("id").toString();
     }
+    check(!closed(user, key), "本次请求已关闭，请重新确认商品后提交");
     String id = UUID.randomUUID().toString();
     List<Snapshot> lines = new ArrayList<>();
     long subtotal = 0;

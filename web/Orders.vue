@@ -26,7 +26,11 @@ type Order = {
   events: { state: string; note: string; created: string }[];
 };
 type Page = { rows: Order[]; nextCursor: string | null };
-const props = defineProps<{ seller: boolean; initialState?: string }>();
+const props = defineProps<{
+  seller: boolean;
+  initialState?: string;
+  initialQuery?: string;
+}>();
 const s = useStore(),
   tab = ref<Order>(),
   action = ref(""),
@@ -34,7 +38,7 @@ const s = useStore(),
   stars = ref(5),
   sid = ref(0);
 const filter = ref(props.initialState || ""),
-  q = ref(""),
+  q = ref(props.initialQuery || ""),
   size = ref(10);
 const list = ref<Order[]>([]),
   anchors = ref([""]),

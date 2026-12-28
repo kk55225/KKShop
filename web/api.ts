@@ -1,3 +1,11 @@
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function api(
   path: string,
   body?: unknown,
@@ -8,6 +16,7 @@ export async function api(
   try {
     res = await fetch("/api/" + path, {
       method,
+      signal: key ? AbortSignal.timeout(15000) : undefined,
       headers: {
         "Content-Type": "application/json",
         Authorization: "Bearer " + (sessionStorage.token || ""),
@@ -24,7 +33,9 @@ export async function api(
       sessionStorage.removeItem("token");
       location.reload();
     }
-    throw Error(data?.error || "操作失败，请检查输入或刷新数据");
+    if (typeof data?.error === "string")
+      throw new ApiError(res.status, data.error);
+    throw Error("操作失败，请检查输入或刷新数据");
   }
   return data;
 }

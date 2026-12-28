@@ -39,6 +39,7 @@ import {
   type Item,
 } from "./store";
 import Orders from "./Orders.vue";
+import { useCheckout } from "./useCheckout";
 import { delivery, freeShipping } from "./pricing";
 import SaleStrip from "./SaleStrip.vue";
 const Guide = defineAsyncComponent(() => import("./Guide.vue"));
@@ -55,7 +56,23 @@ const s = useStore(),
   inStock = ref(false),
   limit = ref(12),
   ceiling = ref<number>(),
-  pending = ref(false);
+  receipt = ref("");
+const {
+  pending,
+  unresolved,
+  problem: receiptProblem,
+  submitOrder,
+  resolve,
+} = useCheckout(
+  (id) => {
+    go("orders");
+    receipt.value = id || "";
+  },
+  async () => {
+    if (page.value === "cart") await refreshCart();
+    else await s.refresh().catch(() => say("请刷新查看最新库存"));
+  },
+);
 const seller = computed(() => s.user && s.user.kind !== "BUYER");
 const all = computed(() => {
   const products = new Map<number, Item>();
@@ -375,6 +392,7 @@ function go(p: string) {
     auth();
     return;
   }
+  receipt.value = "";
   page.value = p;
   if (p === "shop" || p === "saved") reset();
   modal.value = "";
@@ -491,26 +509,6 @@ async function checkout() {
   };
   await submitOrder(body);
 }
-async function submitOrder(body: Row) {
-  if (pending.value) return;
-  pending.value = true;
-  const json = JSON.stringify(body),
-    last = JSON.parse(sessionStorage.checkout || "{}");
-  const key = last.json === json ? last.key : crypto.randomUUID();
-  sessionStorage.checkout = JSON.stringify({ json, key });
-  try {
-    await api("orders", body, "POST", key);
-    sessionStorage.removeItem("checkout");
-  } catch (e) {
-    await s.refresh().catch(() => {});
-    throw e;
-  } finally {
-    pending.value = false;
-  }
-  go("orders");
-  say("订单已提交");
-  await s.refresh().catch(() => say("订单已提交，请刷新查看最新库存"));
-}
 async function edit() {
   await api("me", profile.value, "PUT");
   if (profile.value.newPass) {
@@ -600,6 +598,22 @@ onMounted(async () => {
       </div>
     </header>
     <main class="wrap">
+      <section
+        v-if="unresolved"
+        class="receipt flex between wrapline"
+        role="alert"
+      >
+        <div class="grow">
+          <strong>上次下单结果待确认</strong>
+          <p>
+            已下单会找回原订单，未成单会关闭这次请求。核对不会重新下单或取消已有订单。
+          </p>
+          <b v-if="receiptProblem">{{ receiptProblem }}</b>
+        </div>
+        <button class="primary" :disabled="pending" @click="resolve">
+          {{ pending ? "正在核对…" : "核对下单结果" }}
+        </button>
+      </section>
       <KeepAlive
         ><Guide
           v-if="page === 'guide'"
@@ -657,7 +671,7 @@ onMounted(async () => {
         <SaleStrip
           ref="flash"
           v-if="page === 'shop' && !filtered && s.sales.length"
-          :pending="pending"
+          :pending="pending || !!unresolved"
           :submit="submitOrder"
           @login="
             (id) => {
@@ -956,15 +970,32 @@ onMounted(async () => {
             </div>
             <button
               class="primary"
-              :disabled="pending || !lines.length || blocked || !!changing.size"
+              :disabled="
+                pending ||
+                !!unresolved ||
+                !lines.length ||
+                blocked ||
+                !!changing.size
+              "
               @click="checkout"
             >
-              提交订单 {{ price(subtotal + freight - discount) }}
+              {{
+                unresolved
+                  ? "请先核对上次下单结果"
+                  : pending
+                    ? "正在提交…"
+                    : "提交订单 " + price(subtotal + freight - discount)
+              }}
             </button>
           </div>
         </div>
       </template>
-      <Orders v-if="page === 'orders'" :seller="false" />
+      <Orders
+        v-if="page === 'orders'"
+        :key="receipt"
+        :initial-query="receipt"
+        :seller="false"
+      />
       <div v-if="page === 'profile'" class="panel stack narrow">
         <h2>个人中心</h2>
         <small>账号 {{ s.user?.login }}</small>

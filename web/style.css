@@ -1371,3 +1371,24 @@ body:has(dialog[open]) {
     grid-column: 3;
   }
 }
+
+.receipt {
+  padding: 20px;
+  margin: 16px auto;
+  background: #fff6e3;
+  border: 1px solid #ecd5a2;
+  border-radius: 16px;
+  color: #523915;
+}
+.receipt .grow {
+  flex: 1 1 360px;
+}
+.receipt p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 6px 0 0;
+}
+.receipt b {
+  color: #9d331d;
+  font-size: 14px;
+}
