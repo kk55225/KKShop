@@ -8,9 +8,15 @@ KKShop 是一套可以在本机跑通交易、复现故障并检查结果的中�
 
 **Java 21 · Spring Boot 4 · Vue 3 · TypeScript · MySQL 8.4 / H2 · MIT**
 
-## v1.7.0 · 从经营概览处理订单
+## v1.8.0 · 下单后断网，怎么确定有没有买到？
 
-打开[本机卖家中心](http://127.0.0.1:4197/seller)，选择「体验卖家」。点击「去发货」查看待发货订单，刷新后仍保留筛选。也可以查看退款申请、按规格补货，或展开趋势图下的每日明细，对照本期和上期。
+买家在原标签页恢复网络后，点击「核对下单结果」。已下单会直接定位原订单，未成单则关闭该请求，迟到的提交也无法扣库存。可在[浏览器测试](web/recovery-test.mjs)里复现发出前断网、提交后丢失响应、核对失败后再试。
+
+[交易时序和边界](docs/checkout-recovery.md) · [买家核对页面](docs/checkout-recovery.png) · [卖家编辑冲突](docs/seller-conflict.png) · [本版说明](docs/RELEASE-v1.8.0.md)
+
+## 从经营概览处理订单
+
+打开[本机卖家中心](http://127.0.0.1:4198/seller)，选择「体验卖家」。点击「去发货」查看待发货订单，刷新后仍保留筛选。也可以查看退款申请、按规格补货，或展开趋势图下的每日明细，对照本期和上期。
 
 ![经营概览与待处理工作](docs/seller.png)
 
@@ -24,7 +30,7 @@ KKShop 是一套可以在本机跑通交易、复现故障并检查结果的中�
 
 ![按总预算试算自习用品搭配](docs/bundle.png)
 
-[对比不同规格](docs/compare.png) · [手机导购](docs/guide-phone.png) · [结算与优惠](docs/checkout.png) · [卖家备货建议](docs/restock.png) · [24 条导购回归样例](docs/guide-evaluation.json)
+[对比不同规格](docs/compare.png) · [手机导购](docs/guide-phone.png) · [结算与优惠](docs/checkout.png) · [卖家备货建议](docs/restock.png) · [32 条导购回归样例](docs/guide-evaluation.json)
 
 默认使用本地中文短语检索与场景分类，**无需密钥**。可选接入通义千问或本机 Ollama，仅在买家主动勾选时辅助理解需求。价格和库存取自商城，购买由买家确认。模型异常时回退本地检索。
 
@@ -46,6 +52,7 @@ node scripts/check-lab.mjs docs/lab-sample.json
 
 | 可以复现的问题 | 本地验证结果 |
 | --- | --- |
+| [买家提交与核对同时到达](src/test/java/shop/CheckoutTest.java) | 12 轮并发竞争，核对结果与成单情况一致，原请求重放无额外扣库 |
 | [24 个真实 HTTP 会话重复提交](docs/http-load.md) | 72 次逻辑提交生成 12 笔有效订单，取消后库存与名额全部恢复 |
 | [交易账目被改错](src/test/java/shop/ReconciliationTest.java) | 测试主动写入六类不一致，均能定位。仅报告差异，业务记录保持原样 |
 | [60 位买家抢 7 份活动名额](src/test/java/shop/FlashSaleTest.java) | 成功 7 单，库存减少 7 件，活动名额归零 |
@@ -58,7 +65,7 @@ node scripts/check-lab.mjs docs/lab-sample.json
 
 ## 快速体验
 
-**Windows 体验包**　准备 Java 21，解压后双击 `KKShop-start.cmd`。脚本使用 4197 端口。先打开[智能导购](http://127.0.0.1:4197/?view=guide)任选一个示例，或打开[交易实验室](http://127.0.0.1:4197/lab)，选择「体验卖家」→「响应丢失」→「开始实验」。也可以访问[买家首页](http://127.0.0.1:4197/)、[卖家中心](http://127.0.0.1:4197/seller)或[离线接口文档](http://127.0.0.1:4197/api-docs.html)。
+**Windows 体验包**　准备 Java 21，解压后双击 `KKShop-start.cmd`。脚本使用 4198 端口。先打开[智能导购](http://127.0.0.1:4198/?view=guide)任选一个示例，或打开[交易实验室](http://127.0.0.1:4198/lab)，选择「体验卖家」→「响应丢失」→「开始实验」。也可以访问[买家首页](http://127.0.0.1:4198/)、[卖家中心](http://127.0.0.1:4198/seller)或[离线接口文档](http://127.0.0.1:4198/api-docs.html)。
 
 **从源码运行**　默认端口为 4180。请准备 JDK 21、Maven 3.9 和 Node.js 22.12+，在仓库根目录运行以下命令。
 
@@ -135,7 +142,7 @@ java -jar target/kkshop.jar
 
 安装 Docker Compose v2 后在根目录执行 `docker compose up -d --build`。先停止占用 4180 的本地 JAR。数据库在内部网络，首次运行将随机凭据与数据存入独立命名卷。`docker compose down` 停止服务并保留卷。不要单独删除凭据卷。
 
-非演示账号初始化、七个历史版本升级、可选中间件与验证边界见[部署和恢复说明](docs/operations.md)。本地已完成双库回归和浏览器验收，Docker 全栈及远端 Actions 结果需在具备相应服务的环境核验。
+非演示账号初始化、八个历史版本升级、可选中间件与验证边界见[部署和恢复说明](docs/operations.md)。本地已完成双库回归和浏览器验收，Docker 全栈及远端 Actions 结果需在具备相应服务的环境核验。
 
 也可以为 JAR 配置 `DB_URL`、`DB_USER`、`DB_PASSWORD`，连接一个**空的独立 MySQL 库**。应用会自动执行 Flyway 迁移。从旧版本升级请先在备份副本演练。早期不同表结构的商城不在迁移范围内，切勿直接连接业务库。
 
@@ -149,7 +156,8 @@ java -jar target/kkshop.jar
 | 1.5.0 | 并发实验、故障复现、逐笔回放、离线核对、运行监测 |
 | 1.6.0 | 本地导购、可选模型、商品对比、预算与优惠提示、备货建议 |
 | 1.6.1 | 仅传购物需求即可离线检索，补齐模型开关的缺省值与游客接口测试 |
-| **1.7.0** | 经营概览、按需读取、栏目恢复、整套预算试算、购物袋改价提醒 |
+| 1.7.0 | 经营概览、按需读取、栏目恢复、整套预算试算、购物袋改价提醒 |
+| **1.8.0** | 下单回执核对、迟到请求拦截、卖家编辑冲突处理、预算下限与多项排除 |
 
 [历史标签与提交](docs/versions.md) · [逐版变更](CHANGELOG.md) · [跨版本验收](docs/operations.md)
 
@@ -158,7 +166,7 @@ java -jar target/kkshop.jar
 - `web/App.vue` 负责买家界面，`web/Admin.vue` 负责后台，`web/Orders.vue` 共用订单视图。开发时保持后端运行，另执行 `npm run dev --prefix web`。
 - `src/main/java/shop` 包含会话、目录、交易、缓存与事件发布。`src/main/resources/db/migration` 保存数据库版本。
 - [工程说明](docs/engineering.md) 包含数据关系、状态流转、环境变量、验收命令和限制。
-- [发布工作流与草稿检查](docs/release.md) · [并发验收原始结果](docs/http-load-1.6.json) · [单独复跑](docs/http-load-1.6-repeat.json)
+- [发布工作流与草稿检查](docs/release.md) · [本版并发验收数据](docs/http-load-1.8.json) · [往期数据与环境说明](docs/http-load.md)
 - [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [许可](LICENSE)
 
 本项目适用于学习、作品展示和本地二次开发。部署真实店铺前，请阅读[安全说明](SECURITY.md)。

@@ -1,4 +1,4 @@
-// Only pass a trusted, locally built RC1, RC2, 1.0.0, 1.2.0, 1.5.0, 1.6.0 or 1.6.1 JAR. Both versions share a fresh file in target/.
+// Only pass a trusted, locally built RC1, RC2, 1.0.0, 1.2.0, 1.5.0, 1.6.0, 1.6.1 or 1.7.0 JAR. Both versions share a fresh file in target/.
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -34,6 +34,7 @@ assert(
     "1.5.0",
     "1.6.0",
     "1.6.1",
+    "1.7.0",
   ].includes(previous),
   "Unsupported previous JAR",
 );
@@ -121,8 +122,13 @@ await run(process.argv[2], true, async (state) => {
 });
 const next = "target/kkshop.jar";
 await run(next, true, async (state) => {
-  assert.equal(state.version, "1.7.0");
+  assert.equal(state.version, "1.8.0");
   assert.equal(state.lab, true);
+  assert.deepEqual(await call("orders/resolve", {}), {
+    outcome: "FOUND",
+    id: order,
+    amount: 27900,
+  });
   assert.equal((await call("orders", cart)).id, order);
   assert.equal(await stock(), initial - 1);
   const rows = (await call("orders/page?q=" + order)).rows;
@@ -140,5 +146,5 @@ await run(next, false, async (state) => {
 console.log(
   "PASS " +
     previous +
-    " → current: original idempotency key, amount, stock, cancellation and demo session isolation",
+    " → current: recovered receipt, original idempotency key, amount, stock, cancellation and demo session isolation",
 );

@@ -1,9 +1,115 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "engine": "offline",
-  "passed": 24,
-  "total": 24,
+  "passed": 32,
+  "total": 32,
   "results": [
+    {
+      "query": "去自习，不要阅读灯和方格本",
+      "expected": "座钟",
+      "rule": {
+        "exclude": [
+          "阅读灯",
+          "方格本"
+        ]
+      },
+      "results": [
+        "双针小座钟",
+        "分格笔筒",
+        "软木夹板",
+        "桌面翻页历"
+      ],
+      "pass": true
+    },
+    {
+      "query": "图书馆自习，排除折臂阅读灯、笔记本和座钟",
+      "expected": "笔筒",
+      "rule": {
+        "exclude": [
+          "阅读灯",
+          "方格本",
+          "座钟"
+        ]
+      },
+      "results": [
+        "分格笔筒",
+        "软木夹板",
+        "桌面翻页历",
+        "弧形降噪耳机"
+      ],
+      "pass": true
+    },
+    {
+      "query": "至少100元的自习用品",
+      "expected": "阅读灯",
+      "rule": {
+        "min": 10000
+      },
+      "results": [
+        "折臂阅读灯",
+        "双针小座钟",
+        "弧形降噪耳机"
+      ],
+      "pass": true
+    },
+    {
+      "query": "想买100元以上的耳机",
+      "expected": "耳机",
+      "rule": {
+        "min": 10000
+      },
+      "results": [
+        "弧形降噪耳机"
+      ],
+      "pass": true
+    },
+    {
+      "query": "想要不低于39元、不高于49元的自习用品",
+      "expected": "方格本",
+      "rule": {
+        "min": 3900,
+        "max": 4900
+      },
+      "results": [
+        "布面方格本",
+        "分格笔筒"
+      ],
+      "pass": true
+    },
+    {
+      "query": "不要阅读灯，只要方格本，价格不要超过39元",
+      "expected": "方格本",
+      "rule": {
+        "max": 3900,
+        "exclude": "阅读灯"
+      },
+      "results": [
+        "布面方格本"
+      ],
+      "pass": true
+    },
+    {
+      "query": "高于39元的方格本，最多39.99元",
+      "expected": null,
+      "rule": {
+        "min": 3901,
+        "max": 3999
+      },
+      "results": [],
+      "pass": true
+    },
+    {
+      "query": "想要台灯，最低一百元，最高三百元",
+      "expected": "阅读灯",
+      "rule": {
+        "min": 10000,
+        "max": 30000
+      },
+      "results": [
+        "折臂阅读灯"
+      ],
+      "pass": true
+    },
     {
       "query": "去图书馆自习，三百元以内",
       "expected": "阅读灯",

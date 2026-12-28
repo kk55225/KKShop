@@ -70,6 +70,8 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm test
+      - name: Compare the documented offline guide results with the fresh catalog
+        run: git diff --no-index --exit-code docs/guide-evaluation.json target/guide-evaluation.json
       - name: Cross-check bundled and freshly exported transaction replays
         run: |
           node scripts/check-lab.mjs docs/lab-sample.json

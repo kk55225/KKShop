@@ -21,6 +21,7 @@
 | GET /notices | 买家 | 最近 20 条本人通知，返回 event_id、oid、state、created、seen |
 | PUT /notices/{id}/seen | 买家 | 按事件编号标记已读，非本人通知返回 404 |
 | POST /orders | 买家 | 必传 Idempotency-Key，返回 id |
+| POST /orders/resolve | 买家 | 传原 Idempotency-Key，无需请求体。找回原订单或关闭未成单的请求 |
 | GET /orders/page | 买家或卖家 | 新版分页，返回 rows 与 nextCursor。买家仅看本人，卖家传 ?seller=true |
 | GET /orders | 买家或卖家 | 兼容 RC1 数组返回格式，支持相同查询参数。每次最多 200 笔，以最后一笔 ID 继续 |
 | POST /orders/{id}/{action} | 按动作 | body 传 note，见下表 |
@@ -83,6 +84,14 @@
 ```
 
 同一买家用相同请求号重试相同载荷会返回原订单号。改变活动编号、价格或地址需使用新请求号。名额售罄、价格变化、限购或用券冲突返回 409。
+
+## 核对下单结果
+
+在结果未知且买家希望结束等待时，用原会话或同账号新会话向 `POST /api/orders/resolve` 传原请求头 `Idempotency-Key`。此操作会关闭尚未成单的请求。不要把它用于只读轮询。
+
+- `{"outcome":"FOUND","id":"原订单号","amount":3900}` 表示已成单。金额单位为分，状态另查订单。
+- `{"outcome":"CLOSED","id":null,"amount":null}` 表示本次未成单。同号提交将返回 409，重新购买应经用户确认并使用新请求号。
+- 网络故障、429 或 5xx 时仍待核对，稍后可重复核对。详见[事务与恢复](checkout-recovery.md)。
 
 ## 选购和备货
 

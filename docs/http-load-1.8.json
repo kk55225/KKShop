@@ -1,0 +1,82 @@
+{
+  "database": "MySQL",
+  "slots": 12,
+  "reads": [
+    {
+      "path": "catalog",
+      "concurrency": 4,
+      "requests": 500,
+      "p50ms": 7.3,
+      "p95ms": 13.85,
+      "p99ms": 28.79,
+      "unexpected": 0,
+      "rps": 482
+    },
+    {
+      "path": "catalog",
+      "concurrency": 16,
+      "requests": 500,
+      "p50ms": 15.83,
+      "p95ms": 24.69,
+      "p99ms": 29.1,
+      "unexpected": 0,
+      "rps": 962
+    },
+    {
+      "path": "orders/page?seller=true&size=20",
+      "concurrency": 4,
+      "requests": 500,
+      "p50ms": 8.45,
+      "p95ms": 10.93,
+      "p99ms": 13.33,
+      "unexpected": 0,
+      "rps": 456
+    },
+    {
+      "path": "orders/page?seller=true&size=20",
+      "concurrency": 16,
+      "requests": 500,
+      "p50ms": 21.7,
+      "p95ms": 34.26,
+      "p99ms": 38.51,
+      "unexpected": 0,
+      "rps": 709
+    },
+    {
+      "path": "operations/overview",
+      "concurrency": 4,
+      "requests": 500,
+      "p50ms": 7.36,
+      "p95ms": 9.21,
+      "p99ms": 10.8,
+      "unexpected": 0,
+      "rps": 531
+    },
+    {
+      "path": "operations/overview",
+      "concurrency": 16,
+      "requests": 500,
+      "p50ms": 12.51,
+      "p95ms": 18.84,
+      "p99ms": 23.47,
+      "unexpected": 0,
+      "rps": 1208
+    }
+  ],
+  "version": "1.8.0",
+  "checkout": {
+    "buyers": 24,
+    "concurrency": 24,
+    "submissions": 72,
+    "attempts": 110,
+    "throttled": 38,
+    "uniqueOrders": 12,
+    "remaining": 0,
+    "restored": 12
+  },
+  "reportBytes": {
+    "legacy": 6842,
+    "overview": 3151
+  },
+  "balanced": 6
+}
