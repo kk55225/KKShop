@@ -19,6 +19,9 @@ class Identity {
   @Value("${shop.demo}")
   boolean demo;
 
+  @Value("${shop.lab}")
+  boolean lab;
+
   private final ApplicationAvailability availability;
 
   Identity(Accounts a, ApplicationAvailability availability) {
@@ -34,6 +37,8 @@ class Identity {
     return Map.of(
         "ready",
         availability.getReadinessState() == ReadinessState.ACCEPTING_TRAFFIC,
+        "lab",
+        demo && lab,
         "demo",
         demo,
         "status",

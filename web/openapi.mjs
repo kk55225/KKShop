@@ -203,7 +203,13 @@ const auth = "账号与会话",
   trade = "下单与履约",
   ops = "卖家与运维";
 route("get", "/status", auth, "服务就绪状态", "公开", {
-  result: obj({ version: str, status: str, ready: bool, demo: bool }),
+  result: obj({
+    version: str,
+    status: str,
+    ready: bool,
+    demo: bool,
+    lab: bool,
+  }),
 });
 route("post", "/session/{mode}", auth, "登录、注册或演示登录", "公开", {
   ids: { mode: choice("demo", "login", "register") },
@@ -353,6 +359,106 @@ route("get", "/operations/report", ops, "交易核对与投递监测", "管理�
 route("post", "/operations/notices/{id}/retry", ops, "补发超时通知", "管理员", {
   details: "只接受已发布满 60 秒、仍未送达的事件编号，写入审计日志。",
 });
+const lab = "交易实验室";
+schemas.LabPlan = obj({
+  buyers: { ...int, minimum: 1, maximum: 1000 },
+  stock: { ...int, minimum: 1, maximum: 1000 },
+  parallelism: { ...int, minimum: 1, maximum: 32 },
+  scenario: choice("NORMAL", "ROLLBACK", "RETRY", "REDELIVER"),
+  strategies: {
+    ...array(choice("CONDITIONAL", "LOCK", "VERSION")),
+    minItems: 1,
+    maxItems: 3,
+    uniqueItems: true,
+  },
+});
+schemas.LabSale = obj({
+  sequence: int,
+  buyer: int,
+  remaining: int,
+  elapsedUs: int,
+  latencyUs: int,
+  conflicts: int,
+  rolledBack: bool,
+  retried: bool,
+  duplicates: int,
+});
+schemas.LabResult = obj({
+  strategy: str,
+  orders: int,
+  stock: int,
+  rejected: int,
+  notices: int,
+  rollbacks: int,
+  replays: int,
+  duplicates: int,
+  conflicts: int,
+  durationUs: int,
+  p50Us: int,
+  p95Us: int,
+  p99Us: int,
+  balanced: bool,
+  sales: array(ref("LabSale")),
+});
+const summary = {
+  id: str,
+  started: timestamp,
+  plan: ref("LabPlan"),
+  state: choice("RUNNING", "DONE", "FAILED", "CANCELLED"),
+};
+schemas.LabRun = obj({
+  ...summary,
+  completed: int,
+  message: str,
+  results: array(ref("LabResult")),
+});
+route("get", "/lab/runs", lab, "最近八次实验中的本人记录", "演示管理员", {
+  result: array(obj(summary)),
+});
+route("post", "/lab/runs", lab, "在独立 H2 库启动实验", "演示管理员", {
+  details:
+    "并发数不得超过买家数。每次最多三组，60 秒超时，已有任务时返回 429。",
+  input: ref("LabPlan"),
+  result: ref("LabRun"),
+});
+route("get", "/lab/runs/{id}", lab, "读取实验进度与实测结果", "演示管理员", {
+  ids: { id: str },
+  result: ref("LabRun"),
+});
+route("post", "/lab/runs/{id}/cancel", lab, "请求停止实验", "演示管理员", {
+  ids: { id: str },
+});
+const sample = {
+  requests: int,
+  throttled: int,
+  failures: int,
+  totalUs: int,
+  maxUs: int,
+};
+route(
+  "get",
+  "/operations/runtime",
+  ops,
+  "查看最近 60 秒流量和 JVM、数据库连接池快照",
+  "管理员",
+  {
+    result: obj({
+      sampledAt: timestamp,
+      uptimeSeconds: int,
+      heapBytes: int,
+      maxHeapBytes: int,
+      dbActive: int,
+      dbIdle: int,
+      dbWaiting: int,
+      dbCapacity: int,
+      traffic: obj({
+        ...sample,
+        active: int,
+        series: array(obj({ ...sample, second: int })),
+      }),
+    }),
+  },
+);
 const doc = {
   openapi: "3.0.3",
   info: {

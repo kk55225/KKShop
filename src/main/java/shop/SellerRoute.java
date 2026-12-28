@@ -4,7 +4,7 @@ import org.springframework.web.bind.annotation.*;
 
 @org.springframework.stereotype.Controller
 class SellerRoute {
-  @GetMapping("/seller")
+  @GetMapping({"/seller", "/lab"})
   String view() {
     return "forward:/index.html";
   }
