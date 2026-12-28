@@ -891,3 +891,307 @@ footer.wrap {
     font-size: 12px;
   }
 }
+
+.nav .guideLink {
+  color: var(--green);
+  gap: 5px;
+  font-weight: 650;
+}
+.nav nav button {
+  white-space: nowrap;
+}
+.guideEntry {
+  margin-top: 14px;
+  width: 100%;
+  color: #245843;
+  padding: 13px 20px;
+  background: linear-gradient(105deg, #e2efdf, #eef4e3 55%, #f6efde);
+  border-radius: 14px;
+  font-size: 14px;
+  text-align: left;
+}
+.guideEntry strong {
+  margin: 0 0 0 auto;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.guideEntry:hover {
+  box-shadow: inset 0 0 0 1px #498c64;
+}
+.filters .cats {
+  min-width: 0;
+}
+.filterRow {
+  flex: none;
+  font-size: 13px;
+  color: var(--green);
+}
+.filterRow .max {
+  display: flex;
+}
+.pickCompare {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  color: #244e3b;
+  background: #ffffffe8;
+  font-size: 12px;
+  padding: 7px 11px;
+  border-radius: 20px;
+  gap: 4px;
+}
+.pickCompare[aria-pressed="true"],
+.soft[aria-pressed="true"] {
+  background: var(--green);
+  color: #fff;
+}
+.compareDock {
+  margin: auto;
+  position: sticky;
+  bottom: 14px;
+  z-index: 10;
+  max-width: calc(100% - 24px);
+  width: max-content;
+  border-radius: 40px;
+  box-shadow: 0 12px 28px #102d2226;
+  background: #163d32;
+  color: white;
+  padding: 8px 9px 8px 19px;
+  gap: 19px;
+  font-size: 14px;
+}
+.compareDock .primary {
+  background: #d5f5b4;
+  color: #14392f;
+  padding: 10px 18px;
+  gap: 7px;
+}
+.dockThumbs {
+  gap: 0;
+}
+.dockThumbs img {
+  width: 36px;
+  background: #fff;
+  border-radius: 50%;
+  border: 2px solid #163d32;
+  margin-left: -6px;
+}
+.cartAll {
+  padding-block: 12px;
+}
+.warn {
+  color: #9e3b16;
+}
+.clearSeen {
+  float: right;
+  color: var(--green);
+  font-size: 13px;
+}
+.shipping,
+.bestOffer {
+  border-radius: 11px;
+  color: #205e46;
+  background: #edf6ec;
+  padding: 13px;
+  font-size: 14px;
+}
+.shipping progress {
+  accent-color: var(--green);
+  width: 100%;
+  height: 8px;
+}
+.bestOffer {
+  justify-content: center;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid #338767;
+  outline-offset: 1px;
+}
+.box[tabindex="-1"] {
+  outline: 0;
+}
+body:has(.mask),
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+@media (min-width: 801px) and (max-width: 1100px) {
+  .nav {
+    gap: 13px;
+  }
+  .nav nav {
+    margin-left: 0;
+    gap: 13px;
+  }
+  .nav nav button {
+    font-size: 14px;
+  }
+  .nav .user span {
+    display: none;
+  }
+  .nav .search {
+    max-width: 190px;
+    min-width: 0;
+  }
+  .nav .search input {
+    width: 100%;
+  }
+}
+@media (max-width: 800px) {
+  .nav nav {
+    gap: 8px;
+  }
+  .nav nav button {
+    font-size: 14px;
+  }
+  .guideEntry span {
+    display: none;
+  }
+  .filters {
+    flex-wrap: wrap;
+  }
+  .filters .cats {
+    width: 100%;
+  }
+  .filterRow {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .guideEntry {
+    padding: 11px;
+    gap: 6px;
+  }
+  .guideEntry strong {
+    font-size: 13px;
+  }
+}
+@media (max-width: 560px) {
+  .nav nav button {
+    font-size: 13px;
+  }
+  .nav nav {
+    justify-content: space-between;
+  }
+  .filterRow .max input {
+    padding: 6px 2px;
+    width: 86px;
+    font-size: 14px;
+  }
+  .compareDock {
+    gap: 10px;
+    font-size: 13px;
+    padding-left: 14px;
+  }
+  .compareDock .primary {
+    padding: 10px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .dockThumbs img {
+    width: 29px;
+  }
+  .cartLine {
+    gap: 7px;
+  }
+  .cartLine img {
+    width: 46px;
+  }
+  .cartLine .flex {
+    gap: 4px;
+  }
+  .cartLine .grow {
+    font-size: 13px;
+  }
+  .cartLine svg {
+    width: 18px;
+  }
+  .pickCompare {
+    top: 7px;
+    left: 7px;
+    padding: 6px 9px;
+  }
+  .grid .cover .tag {
+    top: auto;
+    bottom: 7px;
+  }
+  .name {
+    overflow-wrap: anywhere;
+  }
+  .nav .search {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.stockTarget {
+  outline: 2px solid #257557;
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+@media (max-width: 560px) {
+  .nav {
+    padding: 8px 0 5px;
+    gap: 7px;
+  }
+  .guideEntry {
+    display: none;
+  }
+  .hero {
+    height: 188px;
+  }
+  .hero img {
+    object-fit: contain;
+    top: 1%;
+  }
+  .hero h1 {
+    margin-top: 6px;
+  }
+  .hero .primary {
+    margin-top: 12px;
+  }
+  .hero .dots {
+    bottom: 6%;
+  }
+  .promos {
+    padding: 8px;
+    margin-top: 8px;
+  }
+  .title {
+    margin-top: 14px;
+  }
+  .filters {
+    gap: 7px;
+  }
+  .filters .cats {
+    mask-image: linear-gradient(90deg, black 95%, transparent);
+  }
+  .filters .cats button {
+    padding: 8px 13px;
+  }
+  .filterRow .max {
+    border-radius: 11px;
+    width: 100%;
+  }
+  .filterRow .max input {
+    flex: 1;
+  }
+  .filterRow > button {
+    white-space: nowrap;
+  }
+  .grid {
+    margin-top: 11px;
+  }
+  .pickCompare {
+    padding: 8px;
+  }
+}

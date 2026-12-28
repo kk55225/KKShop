@@ -97,6 +97,8 @@ export const useStore = defineStore("app", () => {
     owned = ref<number[]>([]),
     manage = ref<Row>({}),
     lab = ref(false),
+    guide = ref("offline"),
+    initError = ref(""),
     demo = ref(false),
     loading = ref(true);
   async function refresh() {
@@ -118,20 +120,25 @@ export const useStore = defineStore("app", () => {
     }
   }
   async function init() {
+    loading.value = true;
+    initError.value = "";
     try {
       const status = await api("status");
+      guide.value = status.guide || "offline";
       demo.value = status.demo;
       lab.value = status.lab;
       if (sessionStorage.token) user.value = await api("me");
       await refresh();
     } catch (e) {
-      say((e as Error).message);
+      initError.value = (e as Error).message;
     } finally {
       loading.value = false;
     }
   }
   return {
     user,
+    guide,
+    initError,
     goods,
     cats,
     sales,

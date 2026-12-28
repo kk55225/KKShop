@@ -35,6 +35,7 @@ const server = spawn(
     "--shop.rabbit=false",
     "--shop.timeout=30",
     "--shop.lab=true",
+    "--shop.guide.provider=offline",
     "--shop.checkout-capacity=12",
   ],
   {
@@ -111,16 +112,22 @@ try {
       "PASS demo disabled, protected admin bootstrap and empty order history",
     );
   } else {
-    for (const test of process.argv.includes("--lab-only")
-      ? ["lab-test.mjs"]
-      : [
-          "smoke.mjs",
-          "api-test.mjs",
-          "order-regression.mjs",
-          "sale-test.mjs",
-          "operations-test.mjs",
-          "lab-test.mjs",
-        ]) {
+    for (const test of process.argv.includes("--evaluate")
+      ? ["../scripts/evaluate-guide.mjs"]
+      : process.argv.includes("--guide-only")
+        ? ["guide-test.mjs"]
+        : process.argv.includes("--lab-only")
+          ? ["lab-test.mjs"]
+          : [
+              "../scripts/evaluate-guide.mjs",
+              "smoke.mjs",
+              "api-test.mjs",
+              "order-regression.mjs",
+              "sale-test.mjs",
+              "operations-test.mjs",
+              "lab-test.mjs",
+              "guide-test.mjs",
+            ]) {
       await new Promise((resolve, reject) => {
         const task = spawn(process.execPath, [test], {
           cwd,

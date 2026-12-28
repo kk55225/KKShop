@@ -82,6 +82,7 @@ jobs:
             target/kkshop.jar
             target/http-load.json
             target/lab-sample.json
+            target/guide-evaluation.json
             LICENSE
             THIRD_PARTY.md
             src/main/resources/static/THIRD-PARTY.md

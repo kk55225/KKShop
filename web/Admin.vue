@@ -27,6 +27,7 @@ import {
 import Orders from "./Orders.vue";
 import Operations from "./Operations.vue";
 import SaleEditor from "./SaleEditor.vue";
+const Restock = defineAsyncComponent(() => import("./Restock.vue"));
 const Lab = defineAsyncComponent(() => import("./Lab.vue"));
 const RuntimePanel = defineAsyncComponent(() => import("./RuntimePanel.vue"));
 charts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
@@ -191,6 +192,7 @@ function save() {
             '商品管理',
             '订单售后',
             '库存流水',
+            '备货建议',
             ...(admin
               ? ['限时购', '营销与分类', '用户权限', '交易核对', '运行监测']
               : []),
@@ -206,6 +208,7 @@ function save() {
     </aside>
     <main>
       <Lab v-if="panel === '交易实验室' && admin && s.lab" />
+      <Restock v-else-if="panel === '备货建议'" @edit="start" />
       <RuntimePanel v-else-if="panel === '运行监测' && admin" />
       <Operations v-else-if="panel === '交易核对' && admin" />
       <div v-else-if="panel !== '订单售后'" class="flex between">
@@ -252,7 +255,15 @@ function save() {
             </div>
           </div>
           <div class="panel">
-            <h3>库存预警</h3>
+            <div class="flex between wrapline">
+              <h3>库存预警</h3>
+              <button class="soft" @click="navigate('备货建议')">
+                查看备货建议 →
+              </button>
+            </div>
+            <small v-if="!s.goods.some((g) => g.stock <= 5)"
+              >暂无库存低于或等于 5 件的规格</small
+            >
             <button
               class="flex line between wide"
               v-for="g in s.goods.filter((x) => x.stock <= 5)"
@@ -420,14 +431,27 @@ function save() {
           ><el-switch v-model="edit.visible" active-text="上架" />
         </div>
         <small>规格名称 / 售价（元） / 库存</small>
-        <div class="flex" v-for="v in edit.variants">
+        <small v-if="panel === '备货建议'" class="warn"
+          >正在核对 {{ edit.spec }} 的库存。只填写已确认可用的数量。</small
+        >
+        <div
+          class="flex"
+          v-for="v in edit.variants"
+          :class="{ stockTarget: panel === '备货建议' && v.sid === edit.sid }"
+        >
           <input required v-model="v.spec" placeholder="规格" /><input
             required
             type="number"
             min=".01"
             step=".01"
             v-model="v.unit"
-          /><input required type="number" min="0" v-model="v.stock" />
+          /><input
+            required
+            type="number"
+            min="0"
+            v-model="v.stock"
+            :aria-label="v.spec + '库存'"
+          />
         </div>
         <button type="button" @click="edit.variants.push(variant())">
           增加规格</button

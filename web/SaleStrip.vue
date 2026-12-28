@@ -7,7 +7,7 @@ const props = defineProps<{
   pending: boolean;
   submit: (body: Row) => Promise<void>;
 }>();
-const emit = defineEmits(["login"]);
+const emit = defineEmits<{ login: [number] }>();
 const s = useStore(),
   index = ref(0),
   now = ref(Date.now()),
@@ -36,10 +36,19 @@ const available = computed(() =>
 );
 const freight = computed(() => (sale.value.cents >= 9900 ? 0 : 800));
 function open() {
-  if (!s.user) return emit("login");
+  if (!s.user) return emit("login", sale.value.id);
   address.value = s.user.address || "";
   box.value?.showModal();
 }
+function resume(id: number) {
+  const i = s.sales.findIndex((v) => v.id === id);
+  if (i < 0) return false;
+  index.value = i;
+  if (!available.value || !left.value) return false;
+  open();
+  return true;
+}
+defineExpose({ resume });
 async function buy() {
   if (!address.value.trim()) return;
   const { sid, cents, id } = sale.value;
@@ -269,8 +278,8 @@ progress::-moz-progress-bar {
 @media (max-width: 800px) {
   .flash {
     grid-template-columns: 1fr auto;
-    gap: 6px 10px;
-    padding: 14px 16px;
+    gap: 3px 10px;
+    padding: 10px 14px;
   }
   .timing {
     grid-column: 1/-1;
@@ -281,7 +290,7 @@ progress::-moz-progress-bar {
     grid-column: 1/-1;
   }
   .product img {
-    width: 56px;
+    width: 47px;
   }
   .flash .primary {
     font-size: 14px;

@@ -56,6 +56,11 @@ try {
   await page.locator(".cartbtn b").getByText("1", { exact: true }).waitFor();
   await btn("购物袋").click();
   await page.locator("textarea").fill("演示路 17 号");
+  await page.getByRole("button", { name: /使用最优券/ }).click();
+  await btn("提交订单 ¥439").waitFor();
+  await shot("checkout");
+  await page.locator("main select").selectOption({ index: 0 });
+  await btn("提交订单 ¥459").waitFor();
   await page.locator("main select").selectOption({ index: 1 });
   await page.getByRole("button", { name: /提交订单/ }).click();
   await page.getByText("订单已提交").waitFor();

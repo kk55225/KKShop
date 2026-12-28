@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, defineAsyncComponent } from "vue";
+import {
+  ref,
+  computed,
+  onMounted,
+  watch,
+  defineAsyncComponent,
+  nextTick,
+} from "vue";
 import {
   Search,
   ShoppingBag,
@@ -16,6 +23,10 @@ import {
   Package,
   ShoppingCart,
   SlidersHorizontal,
+  Sparkles,
+  Scale,
+  Link2,
+  CheckCheck,
 } from "@lucide/vue";
 import {
   useStore,
@@ -29,6 +40,8 @@ import {
 } from "./main";
 import Orders from "./Orders.vue";
 import SaleStrip from "./SaleStrip.vue";
+const Guide = defineAsyncComponent(() => import("./Guide.vue"));
+const Compare = defineAsyncComponent(() => import("./Compare.vue"));
 const Admin = defineAsyncComponent(() => import("./Admin.vue"));
 const labRoute = location.pathname === "/lab";
 const s = useStore(),
@@ -78,15 +91,85 @@ const prefs = (sid: number) =>
   s.bag.find((i) => i.sid === sid) || { qty: 0, saved: false };
 const liked = (id: number) =>
   s.goods.some((p) => p.id === id && prefs(p.sid).saved);
+function listFrom(storage: Storage, key: string): number[] {
+  try {
+    const stored = JSON.parse(storage.getItem(key) || "[]");
+    return Array.isArray(stored) ? stored.filter(Number.isSafeInteger) : [];
+  } catch {
+    return [];
+  }
+}
+const compareIds = ref(listFrom(sessionStorage, "kkcompare").slice(0, 3));
+const compared = computed(() =>
+  compareIds.value.flatMap((id) => s.goods.filter((g) => g.sid === id)),
+);
+const backPage = ref("shop");
+const guideBudget = ref<number | null>(null);
+const activeBudget = computed(() => {
+  const origin = page.value === "compare" ? backPage.value : page.value;
+  if (origin === "guide") return guideBudget.value;
+  return typeof ceiling.value === "number"
+    ? Math.round(ceiling.value * 100)
+    : null;
+});
+function choose(p: Item) {
+  const existing = compared.value.find((g) => g.id === p.id);
+  if (existing?.sid === p.sid)
+    compareIds.value = compareIds.value.filter((id) => id !== p.sid);
+  else if (existing) replaceChoice(existing.sid, p.sid);
+  else if (compared.value.length >= 3)
+    return say("最多对比三款商品，请先移除一款");
+  else compareIds.value = [...compared.value.map((g) => g.sid), p.sid];
+  if (page.value === "compare" && !compared.value.length) go(backPage.value);
+}
+function replaceChoice(before: number, after: number) {
+  compareIds.value = compareIds.value.map((id) => (id === before ? after : id));
+}
+watch(compareIds, (ids) => {
+  sessionStorage.kkcompare = JSON.stringify(ids);
+});
+function showCompare() {
+  backPage.value = page.value;
+  page.value = "compare";
+  modal.value = "";
+  window.scrollTo(0, 0);
+}
+const filtered = computed(
+  () =>
+    !!(
+      query.value.trim() ||
+      category.value ||
+      inStock.value ||
+      typeof ceiling.value === "number"
+    ),
+);
+const normalized = (v: string) => v.normalize("NFKC").toLowerCase().trim();
 const goods = computed(() => {
-  let list = all.value.filter(
-    (p) =>
-      (!category.value || p.cid === category.value) &&
-      (!ceiling.value || p.cents <= ceiling.value * 100) &&
-      (!inStock.value || s.goods.some((i) => i.id === p.id && i.stock > 0)) &&
-      (page.value !== "saved" || liked(p.id)) &&
-      (p.name + p.category + p.detail).includes(query.value.trim()),
-  );
+  const words = normalized(query.value).split(/\s+/).filter(Boolean);
+  const matches = (p: Item) =>
+    words.every((w) =>
+      normalized(
+        p.name + " " + p.spec + " " + p.detail + " " + p.category,
+      ).includes(w),
+    ) &&
+    (typeof ceiling.value !== "number" ||
+      p.cents <= Math.round(ceiling.value * 100)) &&
+    (!inStock.value || p.stock > 0);
+  let list = all.value.flatMap((p) => {
+    if (
+      (category.value && p.cid !== category.value) ||
+      (page.value === "saved" && !liked(p.id))
+    )
+      return [];
+    if (matches(p)) return [p];
+    const other = s.goods
+      .filter((v) => v.id === p.id && matches(v))
+      .sort(
+        (a, b) =>
+          Number(b.stock > 0) - Number(a.stock > 0) || a.cents - b.cents,
+      )[0];
+    return other ? [{ ...other, sold: p.sold }] : [];
+  });
   if (sort.value === "价格升序") list.sort((a, b) => a.cents - b.cents);
   if (sort.value === "价格降序") list.sort((a, b) => b.cents - a.cents);
   if (sort.value === "新品优先") list.reverse();
@@ -98,7 +181,7 @@ const selected = ref<Item>(),
   pic = ref(0),
   qty = ref(1),
   reviews = ref<Row[]>([]),
-  recent = ref<number[]>(JSON.parse(localStorage.kkseen || "[]"));
+  recent = ref<number[]>(listFrom(localStorage, "kkseen").slice(0, 6));
 const variants = computed(() =>
   s.goods.filter((p) => p.id === selected.value?.id),
 );
@@ -129,6 +212,85 @@ const offers = computed(() =>
 const discount = computed(
   () => offers.value.find((o) => o.id === coupon.value)?.discount || 0,
 );
+const bestCoupon = computed(
+  () => [...offers.value].sort((a, b) => b.discount - a.discount)[0],
+);
+const blocked = computed(() =>
+  lines.value.some((p) => p.stock < prefs(p.sid).qty),
+);
+const changing = ref(new Set<number>());
+const flash = ref<InstanceType<typeof SaleStrip>>(),
+  resumeSale = ref(0);
+const resumePage = ref(""),
+  resumeItem = ref(0);
+function localStorageClear() {
+  localStorage.removeItem("kkseen");
+}
+function variantPic(item: Item) {
+  return (
+    Math.max(
+      0,
+      s.goods
+        .filter((v) => v.id === item.id)
+        .findIndex((v) => v.sid === item.sid),
+    ) % 2
+  );
+}
+function linkFor(item: Item) {
+  return location.origin + "/?sku=" + item.sid;
+}
+async function share(item: Item) {
+  try {
+    await navigator.clipboard.writeText(linkFor(item));
+    say("已复制当前规格链接");
+  } catch {
+    window.prompt("复制商品链接", linkFor(item));
+  }
+}
+watch([page, modal, () => selected.value?.sid], () => {
+  if (seller.value || !s.goods.length || location.pathname !== "/") return;
+  const path =
+    modal.value === "detail" && selected.value
+      ? "/?sku=" + selected.value.sid
+      : page.value === "guide"
+        ? "/?view=guide"
+        : "/";
+  if (location.pathname + location.search !== path)
+    history.replaceState(null, "", path);
+});
+let previousFocus: HTMLElement | null = null;
+const modalBox = ref<HTMLElement>();
+watch(modal, async (next, prev) => {
+  if (!prev && next) previousFocus = document.activeElement as HTMLElement;
+  await nextTick();
+  if (next) {
+    modalBox.value?.focus({ preventScroll: true });
+  } else {
+    resumePage.value = "";
+    resumeSale.value = 0;
+    resumeItem.value = 0;
+    previousFocus?.focus({ preventScroll: true });
+  }
+});
+function trap(e: KeyboardEvent) {
+  const focusable = modalBox.value?.querySelectorAll<HTMLElement>(
+    "button:not(:disabled),input,select,textarea,summary",
+  );
+  if (!focusable?.length) return;
+  const first = focusable[0],
+    last = focusable[focusable.length - 1];
+  if (
+    e.shiftKey &&
+    (document.activeElement === first ||
+      document.activeElement === modalBox.value)
+  ) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
 function reset() {
   category.value = 0;
   query.value = "";
@@ -139,13 +301,18 @@ function reset() {
 }
 function auth() {
   if (s.user) return true;
+  resumeItem.value = modal.value === "detail" ? selected.value?.sid || 0 : 0;
   modal.value = "login";
   return false;
 }
 function go(p: string) {
-  if (p !== "shop" && !auth()) return;
+  if (!["shop", "guide"].includes(p) && !s.user) {
+    resumePage.value = p === "profile" ? "" : p;
+    auth();
+    return;
+  }
   page.value = p;
-  reset();
+  if (p === "shop" || p === "saved") reset();
   modal.value = "";
   window.scrollTo(0, 0);
   if (p === "profile") profile.value = { ...s.user };
@@ -157,7 +324,7 @@ function go(p: string) {
 }
 async function open(item: Item) {
   selected.value = item;
-  pic.value = 0;
+  pic.value = variantPic(item);
   qty.value = 1;
   modal.value = "detail";
   reviews.value = [];
@@ -175,10 +342,34 @@ async function session(name?: string) {
     name ? { login: name } : login.value,
   );
   sessionStorage.token = data.token;
-  location.href =
-    location.pathname === "/lab" && data.user.kind === "ADMIN" && s.lab
-      ? "/lab"
-      : "/";
+  login.value = { login: "", password: "", nickname: "" };
+  register.value = false;
+  if (data.user.kind !== "BUYER") {
+    location.href =
+      labRoute && data.user.kind === "ADMIN" && s.lab ? "/lab" : "/";
+    return;
+  }
+  const target = resumeItem.value,
+    units = qty.value,
+    destination = resumePage.value,
+    offer = resumeSale.value;
+  resumeItem.value = 0;
+  resumePage.value = "";
+  modal.value = "";
+  if (location.pathname !== "/") history.replaceState(null, "", "/");
+  s.user = data.user;
+  await s.refresh();
+  if (target) {
+    const item = s.goods.find((p) => p.sid === target);
+    if (item) {
+      await open(item);
+      qty.value = Math.max(1, Math.min(units, item.stock));
+      say("已保留所选规格和数量，请确认后加入购物袋");
+    } else say("该商品暂时无法购买");
+  } else if (offer) {
+    await nextTick();
+    if (!flash.value?.resume(offer)) say("限时购已结束或库存不足，请重新选择");
+  } else if (destination) go(destination);
 }
 async function logout() {
   await api("logout", {});
@@ -189,9 +380,15 @@ async function logout() {
 async function pref(p: Item, n: number, save: boolean) {
   if (!auth()) return;
   if (n > p.stock && n > prefs(p.sid).qty) return say("库存不足");
-  await api("bag/" + p.sid, { qty: n, saved: save }, "PUT");
-  s.bag = s.bag.filter((b) => b.sid !== p.sid);
-  s.bag.push({ sid: p.sid, qty: n, saved: save });
+  if (changing.value.has(p.sid)) return;
+  changing.value.add(p.sid);
+  try {
+    await api("bag/" + p.sid, { qty: n, saved: save }, "PUT");
+    s.bag = s.bag.filter((b) => b.sid !== p.sid);
+    s.bag.push({ sid: p.sid, qty: n, saved: save });
+  } finally {
+    changing.value.delete(p.sid);
+  }
 }
 async function like(p: Item) {
   const f = s.goods.find((i) => i.id === p.id && prefs(i.sid).saved) || p;
@@ -206,6 +403,7 @@ async function add(p: Item) {
   say("已加入购物袋");
 }
 async function checkout() {
+  if (blocked.value || changing.value.size) return say("请检查商品数量与库存");
   if (!address.value.trim() || !lines.value.length)
     return say("请选择商品并填写收货信息");
   if (pending.value) return;
@@ -262,6 +460,15 @@ function turn(n: number) {
 }
 onMounted(async () => {
   await s.init();
+  if (location.pathname === "/" && !seller.value) {
+    const params = new URLSearchParams(location.search);
+    if (params.get("view") === "guide") page.value = "guide";
+    if (params.has("sku")) {
+      const item = s.goods.find((p) => p.sid === Number(params.get("sku")));
+      if (item) await open(item);
+      else say("此商品已下架或规格不存在");
+    }
+  }
   if (location.pathname === "/seller" && !seller.value) modal.value = "login";
   if (location.pathname === "/lab") {
     if (!s.lab) say("当前实例未启用交易实验室");
@@ -273,6 +480,9 @@ onMounted(async () => {
 <template>
   <div v-if="toast" role="status" class="toast">{{ toast }}</div>
   <div v-if="s.loading" class="empty">KKSHOP · 正在打开</div>
+  <div class="empty" v-else-if="s.initError" role="alert">
+    {{ s.initError }} <button @click="s.init()">重新加载</button>
+  </div>
   <Admin v-else-if="seller" @logout="logout" />
   <template v-else>
     <header>
@@ -281,6 +491,12 @@ onMounted(async () => {
         <nav class="flex">
           <button :class="{ active: page === 'shop' }" @click="go('shop')">
             商城首页</button
+          ><button
+            class="flex guideLink"
+            @click="go('guide')"
+            :class="{ active: page === 'guide' }"
+          >
+            <Sparkles :size="16" />智能导购</button
           ><button @click="go('saved')" :class="{ active: page === 'saved' }">
             我的收藏</button
           ><button @click="go('orders')" :class="{ active: page === 'orders' }">
@@ -291,8 +507,9 @@ onMounted(async () => {
           ><Search :size="18" /><input
             v-model="query"
             placeholder="搜索商品"
+            aria-label="搜索商品或颜色"
             list="suggest"
-            @focus="page = 'shop'"
+            @input="page !== 'saved' && (page = 'shop')"
           /><datalist id="suggest">
             <option v-for="p in all" :key="p.id">{{ p.name }}</option>
           </datalist></label
@@ -310,10 +527,29 @@ onMounted(async () => {
       </div>
     </header>
     <main class="wrap">
+      <KeepAlive
+        ><Guide
+          v-if="page === 'guide'"
+          :selected="compareIds"
+          @budget="guideBudget = $event"
+          @toggle="choose"
+          @open="open"
+          @login="auth"
+          @shop="go('shop')"
+      /></KeepAlive>
+      <Compare
+        v-if="page === 'compare'"
+        :products="compared"
+        :budget="activeBudget"
+        @change="replaceChoice"
+        @open="open"
+        @remove="choose"
+        @back="page = backPage"
+      />
       <template v-if="['shop', 'saved'].includes(page)">
         <section
           class="hero"
-          v-if="page === 'shop' && hero && !query && !category"
+          v-if="page === 'shop' && hero && !filtered"
           :style="{ background: themes[hero.featured - 1] }"
         >
           <div class="heroText">
@@ -344,14 +580,20 @@ onMounted(async () => {
           </div>
         </section>
         <SaleStrip
-          v-if="page === 'shop' && !query && !category && s.sales.length"
+          ref="flash"
+          v-if="page === 'shop' && !filtered && s.sales.length"
           :pending="pending"
           :submit="submitOrder"
-          @login="auth"
+          @login="
+            (id) => {
+              resumeSale = id;
+              auth();
+            }
+          "
         />
         <div
           class="flex promos"
-          v-if="s.coupons.length && page === 'shop' && !query && !category"
+          v-if="s.coupons.length && page === 'shop' && !filtered"
         >
           <span><Package :size="18" /> 商品满 ¥99 免运费</span>
           <button
@@ -372,6 +614,15 @@ onMounted(async () => {
             }}
           </button>
         </div>
+        <button
+          v-if="page === 'shop' && !filtered"
+          class="guideEntry flex"
+          @click="go('guide')"
+        >
+          <Sparkles :size="18" /><b>不知道怎么选？</b
+          ><span>告诉我场景和预算，帮你挑出合适的现货</span
+          ><strong>试试智能导购 <ArrowUpRight :size="16" /></strong>
+        </button>
         <div class="flex between title">
           <h2>
             {{
@@ -381,7 +632,7 @@ onMounted(async () => {
           </h2>
           <div class="flex">
             <label><input type="checkbox" v-model="inStock" /> 仅看有货</label
-            ><select v-model="sort">
+            ><select aria-label="商品排序" v-model="sort">
               <option
                 v-for="v in [
                   '默认排序',
@@ -396,28 +647,51 @@ onMounted(async () => {
             </select>
           </div>
         </div>
-        <div class="flex cats">
-          <button :class="{ on: !category }" @click="category = 0">全部</button
-          ><button
-            v-for="c in s.cats"
-            :class="{ on: category === c.id }"
-            @click="category = c.id"
-          >
-            {{ c.name }}
-          </button>
-          <label class="flex max"
-            ><SlidersHorizontal :size="16" /><input
-              type="number"
-              v-model.number="ceiling"
-              min="0"
-              placeholder="最高价 ¥"
-          /></label>
+        <div class="filters flex between">
+          <div class="flex cats">
+            <button :class="{ on: !category }" @click="category = 0">
+              全部</button
+            ><button
+              v-for="c in s.cats"
+              :class="{ on: category === c.id }"
+              @click="category = c.id"
+            >
+              {{ c.name }}
+            </button>
+          </div>
+          <div class="filterRow flex">
+            <button v-if="filtered" @click="reset()">清除筛选</button>
+            <label class="flex max"
+              ><SlidersHorizontal :size="16" /><input
+                type="number"
+                v-model.number="ceiling"
+                min="0"
+                step=".01"
+                aria-label="单件最高价"
+                placeholder="最高价 ¥"
+            /></label>
+          </div>
         </div>
         <div class="grid">
           <article v-for="p in goods.slice(0, limit)" :key="p.id">
             <div class="cover">
               <button class="full" @click="open(p)">
-                <img :src="photo(p.art)" :alt="p.name" loading="lazy" />
+                <img
+                  :src="photo(p.art, variantPic(p))"
+                  :alt="p.name"
+                  loading="lazy"
+                />
+              </button>
+              <button
+                class="pickCompare flex"
+                :aria-label="'对比' + p.name"
+                :aria-pressed="compareIds.includes(p.sid)"
+                @click="choose(p)"
+              >
+                <Check v-if="compareIds.includes(p.sid)" :size="14" /><Scale
+                  v-else
+                  :size="14"
+                />{{ compareIds.includes(p.sid) ? "已选" : "对比" }}
               </button>
               <button class="heart" @click="like(p)" aria-label="收藏">
                 <Heart :size="19" :fill="liked(p.id) ? '#e78263' : 'none'" />
@@ -429,7 +703,10 @@ onMounted(async () => {
             <div class="flex between pad">
               <div>
                 <button class="name" @click="open(p)">
-                  {{ p.name }}</button><strong>{{ price(p.cents) }}</strong>
+                  {{ p.name }}</button><strong
+                  >{{ price(p.cents) }}
+                  <small v-if="query">{{ p.spec }}</small></strong
+                >
               </div>
               <button
                 class="circle"
@@ -442,16 +719,36 @@ onMounted(async () => {
           </article>
         </div>
         <div v-if="!goods.length" class="empty">
-          暂无匹配商品 <button @click="go('shop')">查看全部</button>
+          {{
+            page === "saved" && !filtered
+              ? "还没有收藏，点击商品上的爱心即可收藏"
+              : "暂无匹配商品"
+          }}
+          <button @click="go('shop')">查看全部</button>　<button
+            @click="go('guide')"
+          >
+            让导购帮我找
+          </button>
         </div>
         <button v-if="goods.length > limit" class="more" @click="limit += 12">
           查看更多商品
         </button>
         <div v-if="recent.length" class="title">
+          <button
+            class="clearSeen"
+            @click="
+              recent = [];
+              localStorageClear();
+            "
+          >
+            清空记录
+          </button>
           <h3>最近浏览</h3>
           <div class="flex cats">
             <button
-              v-for="p in all.filter((v) => recent.includes(v.id))"
+              v-for="p in recent.flatMap((id) =>
+                all.filter((v) => v.id === id),
+              )"
               @click="open(p)"
             >
               {{ p.name }}
@@ -460,57 +757,105 @@ onMounted(async () => {
         </div>
       </template>
       <template v-if="page === 'cart'">
-        <h2>购物袋 · {{ count }}</h2>
+        <div class="flex between wrapline">
+          <h2>购物袋 · {{ count }}</h2>
+          <button class="soft" @click="go('shop')">继续选购</button>
+        </div>
         <div v-if="!cart.length" class="empty">
           购物袋还是空的 <button @click="go('shop')">去逛逛</button>
         </div>
         <div class="split" v-else>
           <div>
-            <div v-for="p in cart" class="flex line">
-              <input type="checkbox" v-model="checked" :value="p.sid" /><img
-                :src="photo(p.art)"
-                width="72"
-              />
+            <label class="flex cartAll"
+              ><input
+                type="checkbox"
+                aria-label="全选商品"
+                :checked="lines.length === cart.length"
+                @change="
+                  checked =
+                    lines.length === cart.length ? [] : cart.map((p) => p.sid)
+                "
+              />全选 · 已选 {{ lines.length }} 个规格</label
+            >
+            <div v-for="p in cart" class="flex line cartLine">
+              <input
+                type="checkbox"
+                :aria-label="'选择' + p.name + p.spec"
+                v-model="checked"
+                :value="p.sid"
+              /><img :src="photo(p.art)" width="72" :alt="p.name" />
               <div class="grow">
-                {{ p.name }} · {{ p.spec }}<strong>{{ price(p.cents) }}</strong>
+                {{ p.name }} · {{ p.spec }}<strong>{{ price(p.cents) }}</strong
+                ><small v-if="p.stock < prefs(p.sid).qty" class="warn"
+                  >库存仅剩 {{ p.stock }} 件，请减少数量或移除</small
+                >
               </div>
               <div class="flex">
                 <button
+                  aria-label="减少数量"
+                  :disabled="changing.has(p.sid) || prefs(p.sid).qty <= 1"
                   @click="pref(p, prefs(p.sid).qty - 1, prefs(p.sid).saved)"
                 >
                   <Minus /></button
                 >{{ prefs(p.sid).qty
                 }}<button
+                  aria-label="增加数量"
+                  :disabled="
+                    changing.has(p.sid) ||
+                    prefs(p.sid).qty >= Math.min(p.stock, 99)
+                  "
                   @click="pref(p, prefs(p.sid).qty + 1, prefs(p.sid).saved)"
                 >
                   <Plus />
                 </button>
               </div>
-              <button aria-label="移除" @click="pref(p, 0, prefs(p.sid).saved)">
+              <button
+                :disabled="changing.has(p.sid)"
+                aria-label="移除"
+                @click="pref(p, 0, prefs(p.sid).saved)"
+              >
                 <X />
               </button>
             </div>
           </div>
           <div class="panel stack">
             <h3>确认结算</h3>
+            <div class="shipping" v-if="subtotal">
+              <div class="flex between wrapline">
+                <b>{{
+                  freight
+                    ? "再选 " + price(9900 - subtotal) + " 免运费"
+                    : "已享受免运费"
+                }}</b><small>满 ¥99 免运费</small>
+              </div>
+              <progress :value="Math.min(subtotal, 9900)" max="9900"></progress>
+            </div>
             <textarea
               v-model="address"
               placeholder="收件人、联系方式、地址（请用虚构信息）"
               maxlength="255"
             ></textarea
-            ><select v-model="coupon">
+            ><select v-model="coupon" aria-label="优惠券">
               <option :value="null">不使用优惠券</option>
               <option v-for="o in offers" :value="o.id">
                 {{ o.name }} · 减 {{ price(o.discount) }}
               </option>
             </select>
-            <p>
+            <button
+              class="flex bestOffer"
+              v-if="bestCoupon && bestCoupon.discount > discount"
+              @click="coupon = bestCoupon.id"
+            >
+              <CheckCheck :size="16" />使用最优券 · 立省
+              {{ price(bestCoupon.discount - discount) }}
+            </button>
+            <p aria-live="polite">
               商品 {{ price(subtotal) }}　运费 {{ price(freight) }}　优惠
               {{ price(discount) }}
             </p>
             <button
               class="primary"
-              :disabled="pending || !lines.length"
+              :disabled="pending || !lines.length || blocked || !!changing.size"
               @click="checkout"
             >
               提交订单 {{ price(subtotal + freight - discount) }}
@@ -545,6 +890,24 @@ onMounted(async () => {
         ><button @click="logout">退出登录</button>
       </div>
     </main>
+    <div
+      v-if="compared.length && ['shop', 'guide', 'saved'].includes(page)"
+      class="compareDock flex"
+      aria-label="对比清单"
+    >
+      <div class="flex dockThumbs">
+        <img
+          v-for="p in compared"
+          :src="photo(p.art, variantPic(p))"
+          :alt="p.name"
+        />
+      </div>
+      <span>{{ compared.length }} / 3 款</span>
+      <button @click="compareIds = []">清空</button>
+      <button class="primary" @click="showCompare">
+        <Scale :size="17" />查看对比
+      </button>
+    </div>
     <footer class="wrap flex between">
       <span
         >KKSHOP　/　{{
@@ -563,6 +926,10 @@ onMounted(async () => {
       <div
         class="box"
         :class="{ narrow: modal === 'login' }"
+        ref="modalBox"
+        tabindex="-1"
+        @keydown.tab="trap"
+        :aria-label="modal === 'login' ? '账号登录' : selected?.name"
         role="dialog"
         aria-modal="true"
       >
@@ -627,7 +994,11 @@ onMounted(async () => {
                 :alt="selected.name"
               />
               <div class="flex">
-                <button v-for="i in [0, 1, 2]" @click="pic = i">
+                <button
+                  :aria-label="'商品图' + (i + 1)"
+                  v-for="i in [0, 1, 2]"
+                  @click="pic = i"
+                >
                   <img class="thumb" width="60" :src="photo(selected.art, i)" />
                 </button>
               </div>
@@ -636,6 +1007,14 @@ onMounted(async () => {
               <small>{{ selected.category }}</small>
               <h2>{{ selected.name }}</h2>
               <h2>{{ price(selected.cents) }}</h2>
+              <small
+                v-if="activeBudget !== null && selected.cents > activeBudget"
+                class="warn"
+                role="status"
+                >此规格超预算
+                {{ price(selected.cents - activeBudget) }}，你的单件上限为
+                {{ price(activeBudget) }}</small
+              >
               <p>{{ selected.detail }}</p>
               <div class="flex cats">
                 <button
@@ -651,9 +1030,15 @@ onMounted(async () => {
                 </button>
               </div>
               <div class="flex">
-                <button :disabled="qty <= 1" @click="qty--"><Minus /></button
+                <button
+                  aria-label="减少购买数量"
+                  :disabled="qty <= 1"
+                  @click="qty--"
+                >
+                  <Minus /></button
                 >{{ qty
                 }}<button
+                  aria-label="增加购买数量"
                   :disabled="qty >= Math.min(99, selected.stock)"
                   @click="qty++"
                 >
@@ -663,11 +1048,24 @@ onMounted(async () => {
               <button
                 class="primary"
                 @click="add(selected)"
-                :disabled="!selected.stock"
+                :disabled="!selected.stock || changing.has(selected.sid)"
               >
                 <ShoppingCart :size="18" />
                 {{ selected.stock ? "加入购物袋" : "暂时售罄" }}
               </button>
+              <div class="flex wrapline">
+                <button
+                  class="soft"
+                  :aria-pressed="compareIds.includes(selected.sid)"
+                  @click="choose(selected)"
+                >
+                  <Scale :size="16" />{{
+                    compareIds.includes(selected.sid) ? "移出对比" : "加入对比"
+                  }}</button
+                ><button class="flex" @click="share(selected)">
+                  <Link2 :size="16" />复制链接
+                </button>
+              </div>
               <details>
                 <summary>买家评价 · {{ reviews.length }}</summary>
                 <p v-for="v in reviews">
