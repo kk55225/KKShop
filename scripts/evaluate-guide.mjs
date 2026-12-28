@@ -12,6 +12,22 @@ if (
 // Each tuple contains the request, expected substring (null for no matches),
 // and optional constraints independent of those inferred by the API.
 const cases = [
+  ["去自习，不要阅读灯和方格本", "座钟", { exclude: ["阅读灯", "方格本"] }],
+  [
+    "图书馆自习，排除折臂阅读灯、笔记本和座钟",
+    "笔筒",
+    { exclude: ["阅读灯", "方格本", "座钟"] },
+  ],
+  ["至少100元的自习用品", "阅读灯", { min: 10000 }],
+  ["想买100元以上的耳机", "耳机", { min: 10000 }],
+  ["想要不低于39元、不高于49元的自习用品", "方格本", { min: 3900, max: 4900 }],
+  [
+    "不要阅读灯，只要方格本，价格不要超过39元",
+    "方格本",
+    { max: 3900, exclude: "阅读灯" },
+  ],
+  ["高于39元的方格本，最多39.99元", null, { min: 3901, max: 3999 }],
+  ["想要台灯，最低一百元，最高三百元", "阅读灯", { min: 10000, max: 30000 }],
   ["去图书馆自习，三百元以内", "阅读灯", { max: 30000 }],
   ["工位办公，想改造一下桌面", "键盘"],
   ["周末和朋友去野餐，最多200元", "提灯", { max: 20000 }],
@@ -57,6 +73,8 @@ for (const [query, expected, rule = {}] of cases) {
   assert.equal(res.status, 200, query);
   const data = await res.json();
   assert.equal(data.mode, "offline");
+  if (rule.min !== undefined) assert.equal(data.minCents, rule.min, query);
+  if (rule.max !== undefined) assert.equal(data.maxCents, rule.max, query);
   const ids = new Set(),
     names = [];
   for (const pick of data.picks) {
@@ -74,7 +92,9 @@ for (const [query, expected, rule = {}] of cases) {
     names.push(g.name);
     if (rule.max !== undefined) assert(pick.cents <= rule.max, query);
     if (rule.min !== undefined) assert(pick.cents >= rule.min, query);
-    if (rule.exclude) assert(!g.name.includes(rule.exclude), query);
+    if (rule.exclude)
+      for (const word of [rule.exclude].flat())
+        assert(!g.name.includes(word), query);
     if (rule.spec) assert.equal(g.spec, rule.spec, query);
   }
   const pass =

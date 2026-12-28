@@ -34,7 +34,7 @@ const examples = [
   "300 元以内的自习好物",
   "周末露营，预算 250 元",
   "100 元以内的生日礼物",
-  "在家锻炼，不要哑铃",
+  "自习，不要阅读灯和方格本",
 ];
 const query = ref(""),
   budget = ref<number | string>(""),
@@ -134,7 +134,7 @@ async function find(example?: string) {
             v-model="query"
             aria-label="选购需求"
             type="search"
-            placeholder="比如，适合自习的阅读灯"
+            placeholder="比如，至少 100 元的自习用品"
             maxlength="140"
             :disabled="busy"
             required

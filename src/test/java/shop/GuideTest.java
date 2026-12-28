@@ -75,6 +75,31 @@ class GuideTest {
   }
 
   @Test
+  void intersectsSeparateBoundsWithCap() {
+    assertEquals(10000, guide("自习至少一百元").minCents());
+    assertNull(guide("预算一百元以上").maxCents());
+    assertEquals(3901, guide("高于39元").minCents());
+    assertTrue(guide("至少39.01元的方格本").picks().isEmpty());
+    var bounded = search(goods, "不低于289元，不超过300元的台灯", 29500, "offline", false, null);
+    assertEquals(28900, bounded.minCents());
+    assertEquals(29500, bounded.maxCents());
+    assertEquals(2, bounded.picks().getFirst().sid());
+    assertThrows(Problem.class, () -> search(goods, "自习至少100元", 9900, "offline", false, null));
+    assertEquals(3900, guide("价格不要超过39元").maxCents());
+    assertThrows(Problem.class, () -> guide("超过21474836.47元"));
+  }
+
+  @Test
+  void excludesListsAndRespectsScopeEvenWithModelHint() {
+    assertTrue(guide("去自习，不要台灯和方格本").picks().isEmpty());
+    assertTrue(guide("学习，排除杏黄、竹青，只要方格本").picks().stream().allMatch(p -> p.sid() == 3));
+    assertEquals(3, guide("不要阅读灯，想要方格本").picks().getFirst().sid());
+    assertEquals(2, guide("不要方格本只要台灯").picks().getFirst().sid());
+    var hint = new GuideModel.Hint(Scene.STUDY, "方格本");
+    assertTrue(search(goods, "学习，不要折臂阅读灯、方格本", null, "qwen", false, hint).picks().isEmpty());
+  }
+
+  @Test
   void configurationQuotaAndInvalidClassification() {
     var json = new ObjectMapper();
     var noKey = new GuideModel(json, "qwen", "", "", 10);

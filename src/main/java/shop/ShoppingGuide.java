@@ -35,13 +35,14 @@ final class ShoppingGuide {
   private static final Pattern RANGE = Pattern.compile(NUM + "(?:元|块)?(?:到|至|~|～|-|—)" + NUM);
   private static final Pattern PRICE =
       Pattern.compile(
-          "(?:预算|最多|不超过|不高于|限价|低于|¥|￥|上限)(?:是|为|在|约|大概)?"
+          "(?:(?<prefix>不低于|不少于|至少|最低|下限|高于|大于|超过|不超过|不高于|预算|最多|最高|限价|低于|小于|¥|上限)(?:是|为|在|约|大概)?(?:¥)?)?"
               + NUM
-              + "|"
-              + NUM
-              + "(?:元|块钱|块)?(?:以内|以下|封顶|之内|左右)|"
-              + NUM
-              + "(?:元|块)");
+              + "(?<unit>元|块钱|块)?(?<suffix>起步|起|以上|及以上|以内|以下|封顶|之内|左右)?");
+
+  // Scope negation to a list, ending at punctuation or a new positive request.
+  private static final Pattern NEGATIVE =
+      Pattern.compile(
+          "(?:不要|不想要|排除|不考虑|不需要|不买|别推荐|除了)(?:买|推荐)?(?:(?!想买|想要|只要|换成|改成|改要|但要|只推荐|推荐|之外|以外)[^,。!?;])+");
 
   record Goods(
       int id,
@@ -76,7 +77,7 @@ final class ShoppingGuide {
   }
 
   private static final Pattern CN_PRICE =
-      Pattern.compile("[零〇一二两三四五六七八九十百千]{1,9}(?=元|块|以内|以下|左右|封顶|至|到)");
+      Pattern.compile("[零〇一二两三四五六七八九十百千]{1,9}(?=元|块|以内|以下|以上|起|左右|封顶|至|到)");
 
   private static String normalizePrice(String query) {
     return CN_PRICE
@@ -107,33 +108,35 @@ final class ShoppingGuide {
     int min = 0;
     Integer max = hardLimit;
     var range = RANGE.matcher(query);
-    if (range.find()) {
-      min = money(range.group(1));
+    while (range.find()) {
+      min = Math.max(min, money(range.group(1)));
       int hi = money(range.group(2));
       max = max == null ? hi : Math.min(hi, max);
-    } else {
-      var amount = PRICE.matcher(query);
-      if (amount.find()) {
-        String n =
-            amount.group(1) != null
-                ? amount.group(1)
-                : amount.group(2) != null ? amount.group(2) : amount.group(3);
-        int hi = money(n);
-        if (amount.group().startsWith("低于")) {
-          if (hi == 0) throw new Problem(400, "请输入大于零的上限");
-          hi--;
+    }
+    // Intersect all explicit bounds, including the UI's optional cap.
+    var amount = PRICE.matcher(range.replaceAll(" "));
+    while (amount.find()) {
+      String prefix = Objects.toString(amount.group("prefix"), "");
+      String suffix = Objects.toString(amount.group("suffix"), "");
+      if (prefix.isEmpty() && suffix.isEmpty() && amount.group("unit") == null) continue;
+      int value = money(amount.group(2));
+      boolean strictLower = Set.of("高于", "大于", "超过").contains(prefix);
+      if (strictLower
+          || Set.of("不低于", "不少于", "至少", "最低", "下限").contains(prefix)
+          || suffix.contains("以上")
+          || suffix.startsWith("起")) {
+        if (strictLower && value == Integer.MAX_VALUE) throw new Problem(400, "金额超出范围");
+        min = Math.max(min, strictLower ? value + 1 : value);
+      } else {
+        if (prefix.equals("低于") || prefix.equals("小于")) {
+          if (value == 0) throw new Problem(400, "请输入大于零的上限");
+          value--;
         }
-        max = max == null ? hi : Math.min(hi, max);
+        max = max == null ? value : Math.min(value, max);
       }
     }
     if (max != null && min > max) throw new Problem(400, "请检查价格范围，上限低于最低预算");
     return new Budget(min, max);
-  }
-
-  private static boolean excluded(String query, String word) {
-    return Pattern.compile("(?:不要|不想要|排除|不考虑|不需要|不买|别推荐|除了)(?:买|推荐)?" + Pattern.quote(word))
-        .matcher(query)
-        .find();
   }
 
   static Result search(
@@ -148,18 +151,26 @@ final class ShoppingGuide {
             .toLowerCase(Locale.ROOT)
             .replaceAll("\\s+", "");
     query = normalizePrice(query);
+    query =
+        query
+            .replace("不要超过", "不超过")
+            .replace("不能超过", "不超过")
+            .replace("不要低于", "不低于")
+            .replace("不能低于", "不低于");
     var budget = budget(query, limit);
     if (!query.contains("笔记本电脑"))
       for (var a : ALIASES.entrySet()) query = query.replace(a.getKey(), a.getValue());
+    List<String> negatives = NEGATIVE.matcher(query).results().map(MatchResult::group).toList();
     Set<String> include = new HashSet<>(), exclude = new HashSet<>(), colors = new HashSet<>();
     for (String type : TYPES)
       if (query.contains(type)) {
-        if (excluded(query, type)) exclude.add(type);
+        if (negatives.stream().anyMatch(n -> n.contains(type))) exclude.add(type);
         else include.add(type);
       }
     for (var g : goods)
       if (g.spec.length() >= 2 && query.contains(g.spec.toLowerCase(Locale.ROOT))) {
-        if (excluded(query, g.spec.toLowerCase(Locale.ROOT))) exclude.add(g.spec);
+        if (negatives.stream().anyMatch(n -> n.contains(g.spec.toLowerCase(Locale.ROOT))))
+          exclude.add(g.spec);
         else colors.add(g.spec);
       }
     // A concrete product request takes priority over a nearby activity (e.g. 电脑 vs 电脑桌).
@@ -168,7 +179,8 @@ final class ShoppingGuide {
           List.of(
               "笔记本电脑", "台式电脑", "平板电脑", "电冰箱", "电视机", "空气炸锅", "洗衣机", "投影仪", "打印机", "显示器", "咖啡机",
               "智能手机", "自行车", "跑步机")) {
-        if (query.contains(literal) && !excluded(query, literal)) include.add(literal);
+        if (query.contains(literal) && negatives.stream().noneMatch(n -> n.contains(literal)))
+          include.add(literal);
       }
     }
     if (include.isEmpty()
@@ -180,7 +192,8 @@ final class ShoppingGuide {
     final String text = query;
     String tokens =
         text.replaceAll(
-            "[0-9.]+(?:块钱|元|块)?|以内|以下|左右|不超过|预算|推荐|我想买|帮我|适合|有货|便宜|商品|看看|买个|一款|的|[，。？！,!?]", "");
+            "[0-9.]+(?:块钱|元|块)?|以内|以下|及以上|以上|起步|起|左右|不超过|不低于|不少于|至少|最低|下限|高于|大于|超过|低于|小于|上限|最多|预算|推荐|我想买|帮我|适合|有货|便宜|商品|看看|买个|一款|的|[，。？！,!?]",
+            "");
     for (var g : goods) {
       if (g.stock <= 0 || g.cents < budget.min || budget.max != null && g.cents > budget.max)
         continue;
@@ -218,7 +231,7 @@ final class ShoppingGuide {
             break;
           }
       }
-      if (rank == 0 && tokens.matches("[到至~—-]*") && budget.max != null) {
+      if (rank == 0 && tokens.matches("[到至~—-]*") && (budget.max != null || budget.min > 0)) {
         rank = 1;
         reason = "在预算内";
       }
