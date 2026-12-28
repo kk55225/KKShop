@@ -4,7 +4,7 @@
 
 A Chinese-language storefront and seller console for studying transactional commerce. Explore the same order from both sides, from a coupon and a stock reservation through shipment, review and refund. The catalog includes 36 fictional products, 72 variants and 108 locally generated illustrations.
 
-## v1.8.0 · Recovering a lost checkout response
+## v1.8.1 · Recovering a lost checkout response
 
 When a connection drops, the buyer can check the outcome in the same tab after reconnecting. The server returns the original order or closes the unused key against late requests. The browser keeps only the pending request key for recovery. The [browser test](web/recovery-test.mjs) drops traffic before and after commit and checks the seller's response to concurrent updates. See the [design notes](docs/checkout-recovery.md) and [32 catalog regression cases](docs/guide-evaluation.json).
 
@@ -57,7 +57,7 @@ java -jar target/kkshop.jar
 
 Open the [store](http://127.0.0.1:4180/), choose 登录 and 体验买家. Open the [seller console](http://127.0.0.1:4180/seller) in a separate browser session and choose 体验卖家. The green headphones cost CNY 459. Claim and apply the starter voucher to pay CNY 439 with free shipping.
 
-The default H2 database resets on exit. For local persistence use `docker compose up -d --build` with Docker Compose v2 and a free port 4180. Flyway supports fresh installations and upgrades from RC1, RC2, 1.0.0, 1.2.0, 1.5.0, 1.6.0, 1.6.1 and 1.7.0. Back up existing data and rehearse upgrades on a copy. Unrelated legacy schemas are unsupported.
+The default H2 database resets on exit. For local persistence use `docker compose up -d --build` with Docker Compose v2 and a free port 4180. Flyway supports fresh installations and upgrades from RC1, RC2, 1.0.0, 1.2.0, 1.5.0, 1.6.0, 1.6.1, 1.7.0 and 1.8.0. Back up existing data and rehearse upgrades on a copy. Unrelated legacy schemas are unsupported.
 
 **Keep the demo on loopback.** Demo access includes an administrator session. All payments, tracking and refunds are simulated. Use fictional data only.
 
@@ -71,7 +71,7 @@ The order API supports server-side filtering and cursor pagination. A regression
 
 ## Design
 
-Vue 3, Pinia and TypeScript use a same-origin Spring Boot 4 API. The backend recalculates prices in integer cents, locks stock in SKU order and binds retries to the buyer and checkout payload. Each state transition records an event. The local dispatcher delivers notifications without external services. An optional [Compose overlay](compose.events.yaml) enables Redis caching and RabbitMQ with publisher confirms, bounded consumer retries and a dead-letter queue. The full container workflow awaits a Docker runner.
+Vue 3, Pinia and TypeScript use a same-origin Spring Boot 4 API. The backend recalculates prices in integer cents, locks stock in SKU order and binds retries to the buyer and checkout payload. Each state transition records an event. The local dispatcher delivers notifications without external services. An optional [Compose overlay](compose.events.yaml) enables Redis caching and RabbitMQ with publisher confirms, bounded consumer retries and a dead-letter queue. The [container workflow](https://github.com/kk55225/KKShop/actions/workflows/compose.yml) exercises a broker outage and a Redis IP change while the app stays online.
 
 The [MySQL benchmark](docs/benchmark.md) measures a 20-ID page after 45,000 orders in a 50,000-row fixture. Median local time was 6.656 ms for OFFSET and 1.054 ms for keyset pagination including anchor lookup. This measures ID selection only. See [deployment and recovery](docs/operations.md) for details.
 

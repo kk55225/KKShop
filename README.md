@@ -1,5 +1,7 @@
 # KKShop
 
+[![Verify](https://github.com/kk55225/KKShop/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kk55225/KKShop/actions/workflows/verify.yml) [![Compose integration](https://github.com/kk55225/KKShop/actions/workflows/compose.yml/badge.svg?branch=main)](https://github.com/kk55225/KKShop/actions/workflows/compose.yml)
+
 [English](README_EN.md) · [智能导购](docs/shopping-guide.md) · [交易实验室](docs/trade-lab.md) · [迭代记录](docs/versions.md) · [发布指南](docs/release.md) · [HTTP 实测](docs/http-load.md) · [技术选型与路线](docs/architecture.md) · [订单回归实录](docs/order-reliability.md) · [接口速查](docs/API.md) · [架构与测试](docs/engineering.md) · [素材来源](THIRD_PARTY.md) · [安全说明](SECURITY.md)
 
 **从“300 元以内的自习好物”到一笔可以核对的订单。**
@@ -8,11 +10,11 @@ KKShop 是一套可以在本机跑通交易、复现故障并检查结果的中�
 
 **Java 21 · Spring Boot 4 · Vue 3 · TypeScript · MySQL 8.4 / H2 · MIT**
 
-## v1.8.0 · 下单后断网，怎么确定有没有买到？
+## v1.8.1 · 下单后断网，怎么确定有没有买到？
 
 买家在原标签页恢复网络后，点击「核对下单结果」。已下单会直接定位原订单，未成单则关闭该请求，迟到的提交也无法扣库存。可在[浏览器测试](web/recovery-test.mjs)里复现发出前断网、提交后丢失响应、核对失败后再试。
 
-[交易时序和边界](docs/checkout-recovery.md) · [买家核对页面](docs/checkout-recovery.png) · [卖家编辑冲突](docs/seller-conflict.png) · [本版说明](docs/RELEASE-v1.8.0.md)
+[交易时序和边界](docs/checkout-recovery.md) · [买家核对页面](docs/checkout-recovery.png) · [卖家编辑冲突](docs/seller-conflict.png) · [本版说明](docs/RELEASE-v1.8.1.md)
 
 ## 从经营概览处理订单
 
@@ -142,7 +144,7 @@ java -jar target/kkshop.jar
 
 安装 Docker Compose v2 后在根目录执行 `docker compose up -d --build`。先停止占用 4180 的本地 JAR。数据库在内部网络，首次运行将随机凭据与数据存入独立命名卷。`docker compose down` 停止服务并保留卷。不要单独删除凭据卷。
 
-非演示账号初始化、八个历史版本升级、可选中间件与验证边界见[部署和恢复说明](docs/operations.md)。本地已完成双库回归和浏览器验收，Docker 全栈及远端 Actions 结果需在具备相应服务的环境核验。
+非演示账号初始化、历史版本升级、可选中间件与验证边界见[部署和恢复说明](docs/operations.md)。本地已完成双库回归和浏览器验收，Docker 全栈及远端结果见 [GitHub Actions](https://github.com/kk55225/KKShop/actions)。
 
 也可以为 JAR 配置 `DB_URL`、`DB_USER`、`DB_PASSWORD`，连接一个**空的独立 MySQL 库**。应用会自动执行 Flyway 迁移。从旧版本升级请先在备份副本演练。早期不同表结构的商城不在迁移范围内，切勿直接连接业务库。
 
@@ -157,7 +159,8 @@ java -jar target/kkshop.jar
 | 1.6.0 | 本地导购、可选模型、商品对比、预算与优惠提示、备货建议 |
 | 1.6.1 | 仅传购物需求即可离线检索，补齐模型开关的缺省值与游客接口测试 |
 | 1.7.0 | 经营概览、按需读取、栏目恢复、整套预算试算、购物袋改价提醒 |
-| **1.8.0** | 下单回执核对、迟到请求拦截、卖家编辑冲突处理、预算下限与多项排除 |
+| 1.8.0 | 下单回执核对、迟到请求拦截、卖家编辑冲突处理、预算下限与多项排除 |
+| **1.8.1** | Redis 重建换址后恢复分类缓存，容器测试固定复现地址变化 |
 
 [历史标签与提交](docs/versions.md) · [逐版变更](CHANGELOG.md) · [跨版本验收](docs/operations.md)
 

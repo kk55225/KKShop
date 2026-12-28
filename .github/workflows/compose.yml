@@ -12,7 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      COMPOSE_FILE: compose.yaml:compose.events.yaml
+      COMPOSE_FILE: compose.yaml:compose.events.yaml:scripts/compose-recovery.yaml
+      KK_REDIS_TEST_IP: 10.188.55.200
       KKSHOP_TEST_RUN: isolated
     steps:
       - uses: actions/checkout@v4
@@ -21,8 +22,11 @@ jobs:
           node-version: '22'
       - name: Generate disposable credentials
         run: |
-          echo "KK_REDIS_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
-          echo "KK_RABBIT_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          for key in KK_REDIS_PASSWORD KK_RABBIT_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
       - name: Start the full stack
         run: |
           docker compose config -q
@@ -36,10 +40,19 @@ jobs:
           node scripts/compose-smoke.mjs "$id"
       - name: Verify fallback during outages and catch-up after recovery
         run: |
+          app="$(docker compose ps -q app)"
+          original="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose ps -q redis)")"
+          test "$original" = "$KK_REDIS_TEST_IP"
           docker compose stop rabbit redis
           sleep 4
           pending="$(node scripts/compose-smoke.mjs --offline)"
-          docker compose start redis rabbit
+          docker compose start rabbit
+          export KK_REDIS_TEST_IP=10.188.55.201
+          docker compose up -d --no-deps --force-recreate redis
+          current="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose ps -q redis)")"
+          test "$current" = "$KK_REDIS_TEST_IP"
+          test "$original" != "$current"
+          test "$app" = "$(docker compose ps -q app)"
           node scripts/compose-smoke.mjs --restored "$pending"
       - name: Check authenticated reads with k6
         run: docker run --rm -i --network host -e KKSHOP_TEST_RUN=isolated grafana/k6:1.0.0 run - < scripts/k6-read.js

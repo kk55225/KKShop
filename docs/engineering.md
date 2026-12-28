@@ -70,7 +70,7 @@ erDiagram
 | 限时购 | 60 个买家争抢 7 份名额，成功 7 单，拒绝 53 单。活动价、限购、停止、过期、退款和回补均有断言 |
 | 消息 | 同一事件并发投递 12 次生成 1 条通知，重复投递保持已读。模拟拒绝与退回时保留待投递标记 |
 | HTTP 并发 | 24 个买家争抢 12 个名额、3,000 次读取及取消回补见[验收数据](http-load.md) |
-| 升级 | 临时 H2 文件分别从 RC1、RC2、1.0.0、1.2.0、1.5.0、1.6.0、1.6.1、1.7.0 启动并升级到当前 JAR，验证重复请求、存量订单、取消和旧体验令牌 |
+| 升级 | 临时 H2 文件分别从 RC1、RC2、1.0.0、1.2.0、1.5.0、1.6.0、1.6.1、1.7.0 启动并升级到 1.8.0，另测 1.8.0 到 1.8.1，验证重复请求、存量订单、取消和旧体验令牌 |
 | 库存并发 | 100 位买家、20 个工作线程争抢 10 件库存，成功 10 笔，剩余 0 |
 | [断网与卖家冲突](checkout-recovery.md) | 12 轮并发核对、下单前后分别断网、刷新重试、隔离买家、库存冲突与下架过滤 |
 | 重复操作 | 同一请求提交 16 次产生 1 单，8 次并发取消仅 1 次生效 |
@@ -89,4 +89,4 @@ mvn -B -ntp verify
 npm test --prefix web
 ```
 
-最后一条命令会在本机随机端口依次启动演示和非演示进程，自动跑完[32 条导购用例](guide-evaluation.json)、页面、接口、[201 笔新增订单回归](order-reliability.md)、活动通知、[交易回放和离线核对](trade-lab.md)、运行监测与管理员初始化，结束后关闭进程。[分页基准](benchmark.md)与 [旧版升级演练](operations.md)可单独运行。日志与测试截图留在 `target`。在 web 目录中设置 `SHOTS=../docs` 可更新展示截图。[导购验收数据](guide-evaluation.json)由脚本生成，CI 对照新结果检查是否同步。GitHub Actions 配置见 [verify.yml](../.github/workflows/verify.yml)。本机未运行 Docker、远程 Actions、Redis 或 RabbitMQ 联调。
+最后一条命令会在本机随机端口依次启动演示和非演示进程，自动跑完[32 条导购用例](guide-evaluation.json)、页面、接口、[201 笔新增订单回归](order-reliability.md)、活动通知、[交易回放和离线核对](trade-lab.md)、运行监测与管理员初始化，结束后关闭进程。[分页基准](benchmark.md)与 [旧版升级演练](operations.md)可单独运行。日志与测试截图留在 `target`。在 web 目录中设置 `SHOTS=../docs` 可更新展示截图。[导购验收数据](guide-evaluation.json)由脚本生成，CI 对照新结果检查是否同步。GitHub Actions 配置见 [verify.yml](../.github/workflows/verify.yml)。[Docker、Redis、RabbitMQ 与 k6 集成结果](https://github.com/kk55225/KKShop/actions/workflows/compose.yml)来自 GitHub 托管环境。

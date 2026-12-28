@@ -1,0 +1,11 @@
+# GitHub Actions only. Keep both choices away from the dynamically allocated services.
+services:
+  redis:
+    networks:
+      default:
+        ipv4_address: ${KK_REDIS_TEST_IP:?Choose the test Redis address}
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.188.55.0/24

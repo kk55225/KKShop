@@ -9,7 +9,7 @@ if not exist "%SHOP_JAR%" (
   exit /b 1
 )
 set "HOME_URL=http://127.0.0.1:4198"
-powershell.exe -NoLogo -NoProfile -Command "try{$s=Invoke-RestMethod '%HOME_URL%/api/status' -TimeoutSec 2;if($s.version -eq '1.8.0' -and $s.ready){exit 0};exit 2}catch{exit 1}"
+powershell.exe -NoLogo -NoProfile -Command "try{$s=Invoke-RestMethod '%HOME_URL%/api/status' -TimeoutSec 2;if($s.version -eq '1.8.1' -and $s.ready){exit 0};exit 2}catch{exit 1}"
 if errorlevel 2 (
   echo Another version is using port 4198. Close it first.
   pause

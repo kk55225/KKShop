@@ -1,6 +1,8 @@
 package shop;
 
+import io.netty.resolver.DefaultAddressResolverGroup;
 import org.springframework.boot.*;
+import org.springframework.boot.data.redis.autoconfigure.ClientResourcesBuilderCustomizer;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -13,6 +15,13 @@ import org.springframework.security.web.SecurityFilterChain;
 public class Shop {
   public static void main(String[] args) {
     SpringApplication.run(Shop.class, args);
+  }
+
+  // A Compose restart can reassign the Redis IP. Use JVM DNS caching on reconnect
+  // instead of keeping Docker's longer DNS TTL in the asynchronous resolver.
+  @Bean
+  ClientResourcesBuilderCustomizer redisServiceDiscovery() {
+    return builder -> builder.addressResolverGroup(DefaultAddressResolverGroup.INSTANCE);
   }
 
   @Bean
